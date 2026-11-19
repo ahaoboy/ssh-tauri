@@ -1,9 +1,13 @@
 {
   "name": "ssh-tauri",
-  "private": true,
   "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "*"
+  ],
   "type": "module",
   "scripts": {
+    "pre-check": "oxfmt && oxlint --fix",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
@@ -32,6 +36,8 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   },
@@ -40,22 +46,21 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.5.0",
     "@mui/material": "^9.5.0",
-    "@tauri-apps/api": "^2.12.4",
-    "@tauri-apps/plugin-opener": "^2.7.2",
+    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-os": "^2.4.0",
     "@use-gesture/react": "^10.3.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@tauri-apps/cli": "^2.12.4",
+    "@tauri-apps/cli": "^2.12.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
+    "@vitejs/plugin-react": "^6.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
-  },
-  "workspaces": [
-    "*"
-  ]
+    "vite": "^8.3.8",
+    "oxfmt": "^0.79.0",
+    "oxlint": "^1.94.0"
+  }
 }

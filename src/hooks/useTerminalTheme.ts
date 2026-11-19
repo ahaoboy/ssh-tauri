@@ -2,11 +2,7 @@
 
 import { useMemo } from "react";
 import { useMediaQuery } from "@mui/material";
-import {
-  TERMINAL_THEME_DARK,
-  TERMINAL_THEME_LIGHT,
-  CHROME_COLORS,
-} from "../constants/terminal";
+import { TERMINAL_THEME_DARK, TERMINAL_THEME_LIGHT, CHROME_COLORS } from "../constants/terminal";
 
 export function useTerminalTheme() {
   const isDark = useMediaQuery("(prefers-color-scheme: dark)");

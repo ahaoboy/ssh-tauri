@@ -1,13 +1,13 @@
 // ── Terminal header bar ─────────────────────────────────────────────────
 
-import {
-  AppBar,
-  IconButton,
-  Toolbar,
-  Typography,
-} from "@mui/material";
+import { AppBar, IconButton, Toolbar, Typography } from "@mui/material";
 import { useState, useCallback } from "react";
-import { Terminal as TerminalIcon, Logout, ScreenRotation, KeyboardDoubleArrowDown } from "@mui/icons-material";
+import {
+  Terminal as TerminalIcon,
+  Logout,
+  ScreenRotation,
+  KeyboardDoubleArrowDown,
+} from "@mui/icons-material";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
 
 // ── Props ────────────────────────────────────────────────────────────────
@@ -104,13 +104,7 @@ export default function TerminalHeader({
           <ScreenRotation sx={{ fontSize: 18 }} />
         </IconButton>
 
-
-        <IconButton
-          size="small"
-          color="error"
-          onClick={onDisconnect}
-          title="Disconnect"
-        >
+        <IconButton size="small" color="error" onClick={onDisconnect} title="Disconnect">
           <Logout sx={{ fontSize: 18 }} />
         </IconButton>
       </Toolbar>

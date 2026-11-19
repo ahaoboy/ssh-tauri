@@ -6,7 +6,6 @@ authors = ["ahaoboy"]
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/ahaoboy/ssh-tauri"
-homepage = "https://github.com/ahaoboy/ssh-tauri"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
@@ -27,13 +26,12 @@ tauri-plugin-os = "2"
 tauri-plugin-clipboard-manager = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sssh = { git = "https://github.com/ahaoboy/sssh", default-features = false , version="0.1"}
+sssh = { git = "https://github.com/ahaoboy/sssh", default-features = false, version = "0.1" }
 tokio = { version = "1", features = ["full"] }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-# tauri-plugin-media = { version = "0.1" }
 tauri-plugin-updater = { version = "2" }
 tauri-plugin-single-instance = { version = "2" }

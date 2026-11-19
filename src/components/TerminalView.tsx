@@ -9,7 +9,6 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { Box } from "@mui/material";
-import { TERMINAL_THEME } from "../constants/terminal";
 import { isMobile } from "../utils/platform";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
 import TerminalHeader from "./TerminalHeader";
@@ -27,12 +26,7 @@ interface TerminalViewProps {
 
 // ── Component ────────────────────────────────────────────────────────────
 
-export default function TerminalView({
-  username,
-  host,
-  port,
-  onDisconnect,
-}: TerminalViewProps) {
+export default function TerminalView({ username, host, port, onDisconnect }: TerminalViewProps) {
   const [forcedRotation, setForcedRotation] = useState(0);
   /** Toolbar open state lives here so it survives orientation changes. */
   const [toolbarOpen, setToolbarOpen] = useState(false);
@@ -46,7 +40,7 @@ export default function TerminalView({
   const { gestureProps, touchAction, isMobile: isMobileDevice } = useTwoFingerScroll(terminalRef);
 
   // ── Theme-aware colors ──────────────────────────────────────────
-  const { xterm: xtermTheme, chrome, pageBg } = useTerminalTheme();
+  const { xterm: xtermTheme, pageBg } = useTerminalTheme();
 
   // ── Send raw bytes to the SSH session ──────────────────────────────
   const sendKey = useCallback((key: string) => {
@@ -109,9 +103,12 @@ export default function TerminalView({
     term.attachCustomKeyEventHandler((e) => {
       if (e.type === "keydown" && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
         e.preventDefault();
-        navigator.clipboard.readText().then((text) => {
-          if (text) invoke("ssh_write", { data: text });
-        }).catch(() => { });
+        navigator.clipboard
+          .readText()
+          .then((text) => {
+            if (text) invoke("ssh_write", { data: text });
+          })
+          .catch(() => { });
         return false;
       }
       return true;
@@ -150,8 +147,9 @@ export default function TerminalView({
 
     // Synchronize frontend terminal resizing with the backend remote PTY
     const onResizeUnsubscribe = term.onResize(({ cols, rows }) => {
-      invoke("ssh_resize", { cols, rows, widthPx: 0, heightPx: 0 })
-        .catch((e) => console.error("ssh_resize error:", e));
+      invoke("ssh_resize", { cols, rows, widthPx: 0, heightPx: 0 }).catch((e) =>
+        console.error("ssh_resize error:", e),
+      );
     });
 
     const observer = new ResizeObserver(() => fitAddon.fit());

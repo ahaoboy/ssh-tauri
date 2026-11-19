@@ -23,8 +23,7 @@ export function useAutoOrientation(target: Orientation) {
         if (cancelled) return;
         const isPortrait = size.height > size.width;
         const needsFlip =
-          (target === "portrait" && !isPortrait) ||
-          (target === "landscape" && isPortrait);
+          (target === "portrait" && !isPortrait) || (target === "landscape" && isPortrait);
         if (needsFlip) {
           await win.setSize(new PhysicalSize(size.height, size.width));
         }
@@ -33,6 +32,8 @@ export function useAutoOrientation(target: Orientation) {
       }
     })();
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [target]);
 }

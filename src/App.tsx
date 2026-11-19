@@ -34,8 +34,7 @@ export default function App() {
   const [labelEdited, setLabelEdited] = useState(false);
 
   // ── Connection lifecycle state ───────────────────────────────
-  const [connectionState, setConnectionState] =
-    useState<ConnectionState>("disconnected");
+  const [connectionState, setConnectionState] = useState<ConnectionState>("disconnected");
   const [error, setError] = useState("");
 
   // ── Config management state ──────────────────────────────────
@@ -92,20 +91,17 @@ export default function App() {
   }, []);
 
   // ── Load a saved config into the form ────────────────────────
-  const handleLoadConfig = useCallback(
-    (config: SavedConfig) => {
-      setLabel(config.label);
-      setHost(config.host);
-      setPort(config.port);
-      setUsername(config.username);
-      setAuthMethod(config.authMethod);
-      setPassword(config.password);
-      setPrivateKey(config.privateKey);
-      setCommand(config.command ?? "");
-      setLabelEdited(true);
-    },
-    [],
-  );
+  const handleLoadConfig = useCallback((config: SavedConfig) => {
+    setLabel(config.label);
+    setHost(config.host);
+    setPort(config.port);
+    setUsername(config.username);
+    setAuthMethod(config.authMethod);
+    setPassword(config.password);
+    setPrivateKey(config.privateKey);
+    setCommand(config.command ?? "");
+    setLabelEdited(true);
+  }, []);
 
   // ── Save current form values (create or update by id) ────────
   const handleSaveConfig = useCallback(() => {
@@ -126,7 +122,18 @@ export default function App() {
     setSelectedConfigId(id);
     setLabelEdited(true);
     reloadConfigs();
-  }, [selectedConfigId, label, host, port, username, authMethod, password, privateKey, command, reloadConfigs]);
+  }, [
+    selectedConfigId,
+    label,
+    host,
+    port,
+    username,
+    authMethod,
+    password,
+    privateKey,
+    command,
+    reloadConfigs,
+  ]);
 
   // ── Delete the currently selected config by id ───────────────
   const handleDeleteConfig = useCallback(
@@ -169,11 +176,9 @@ export default function App() {
 
       // Auto-save config on successful connection.
       // Use selected config id if available, else match by host+username.
-      const existing = savedConfigs.find(
-        (c) => c.id === selectedConfigId,
-      ) ?? savedConfigs.find(
-        (c) => c.host === host && c.username === username,
-      );
+      const existing =
+        savedConfigs.find((c) => c.id === selectedConfigId) ??
+        savedConfigs.find((c) => c.host === host && c.username === username);
       const config: SavedConfig = {
         id: existing?.id ?? generateConfigId(),
         label: label || existing?.label || `${username}@${host}`,
@@ -205,7 +210,18 @@ export default function App() {
       setError(message + hint);
       setConnectionState("error");
     }
-  }, [host, port, username, authMethod, password, privateKey, command, connectionState, reloadConfigs, savedConfigs]);
+  }, [
+    host,
+    port,
+    username,
+    authMethod,
+    password,
+    privateKey,
+    command,
+    connectionState,
+    reloadConfigs,
+    savedConfigs,
+  ]);
 
   // ── Cancel an in-flight connection attempt ─────────────────
   const handleCancelConnect = useCallback(async () => {
@@ -231,9 +247,8 @@ export default function App() {
 
   // ── Window orientation ──────────────────────────────────────
   // Login always portrait; terminal follows screen aspect ratio
-  const orientation = isConnected && !isMobile() && screen.width > screen.height
-    ? "landscape"
-    : "portrait";
+  const orientation =
+    isConnected && !isMobile() && screen.width > screen.height ? "landscape" : "portrait";
   useAutoOrientation(orientation);
 
   const loginFormProps = useMemo(
@@ -285,17 +300,10 @@ export default function App() {
     <>
       <CssBaseline />
       {isConnected ? (
-        <TerminalView
-          username={username}
-          host={host}
-          port={port}
-          onDisconnect={handleDisconnect}
-        />
+        <TerminalView username={username} host={host} port={port} onDisconnect={handleDisconnect} />
       ) : (
         <LoginForm {...loginFormProps} />
       )}
     </>
   );
 }
-
-

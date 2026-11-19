@@ -41,10 +41,7 @@ const WIDE_KEYS: KeyDef[] = [
 ];
 
 /** Key order for the narrow (2-row) layout. */
-const NARROW_ROWS: KeyDef[][] = [
-  WIDE_KEYS.slice(0, 6),
-  WIDE_KEYS.slice(6),
-];
+const NARROW_ROWS: KeyDef[][] = [WIDE_KEYS.slice(0, 6), WIDE_KEYS.slice(6)];
 
 // ── Props ────────────────────────────────────────────────────────────────
 
@@ -118,24 +115,32 @@ export default function KeyToolbar({ onSendKey, open }: KeyToolbarProps) {
       }}
     >
       {open &&
-        (narrow
-          ? // ── Narrow: 2-row layout ──────────────────────────────
+        (narrow ? (
+          // ── Narrow: 2-row layout ──────────────────────────────
           NARROW_ROWS.map((row, i) => (
             <Stack
               key={i}
               direction="row"
               spacing={0.8}
-              sx={{ justifyContent: "center", px: 1.5, pb: i === 0 ? 0.5 : 1.5, pt: i === 0 ? 1.5 : 0 }}
+              sx={{
+                justifyContent: "center",
+                px: 1.5,
+                pb: i === 0 ? 0.5 : 1.5,
+                pt: i === 0 ? 1.5 : 0,
+              }}
             >
               {row.map((k) => renderKey(k))}
             </Stack>
-          ))
-          : // ── Wide: single wrapping row ──────────────────────────
-          (
-            <Stack direction="row" spacing={0.8} sx={{ px: 1.5, pb: 1.5, pt: 1.5, justifyContent: "center", flexWrap: "wrap" }}>
-              {WIDE_KEYS.map((k) => renderKey(k))}
-            </Stack>
-          ))}
+          )) // ── Wide: single wrapping row ──────────────────────────
+        ) : (
+          <Stack
+            direction="row"
+            spacing={0.8}
+            sx={{ px: 1.5, pb: 1.5, pt: 1.5, justifyContent: "center", flexWrap: "wrap" }}
+          >
+            {WIDE_KEYS.map((k) => renderKey(k))}
+          </Stack>
+        ))}
     </Box>
   );
 }
@@ -172,7 +177,9 @@ function KeyBtn({ icon, onClick, label, sx }: KeyBtnProps) {
       {label ? (
         <>
           {icon}
-          <Box component="span" sx={{ ml: 0.5 }}>{label}</Box>
+          <Box component="span" sx={{ ml: 0.5 }}>
+            {label}
+          </Box>
         </>
       ) : (
         icon

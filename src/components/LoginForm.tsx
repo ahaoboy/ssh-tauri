@@ -18,14 +18,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import {
-  Visibility,
-  VisibilityOff,
-  Key,
-  Password,
-  Save,
-  Delete,
-} from "@mui/icons-material";
+import { Visibility, VisibilityOff, Key, Password, Save, Delete } from "@mui/icons-material";
 import type { AuthMethod, SavedConfig } from "../types";
 import { normalizePrivateKey } from "../utils/keyNormalizer";
 import { generateConfigId } from "../utils/configStore";

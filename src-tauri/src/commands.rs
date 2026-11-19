@@ -61,7 +61,7 @@ pub(crate) async fn ssh_connect(
         ) => match result {
             Ok(Ok(session)) => Ok(session),
             Ok(Err(e)) => Err(e),
-            Err(_) => Err(SshError::Timeout),
+            Err(_) => Err(SshError::Timeout(CONNECT_TIMEOUT_SECS)),
         },
         _ = wait_cancelled(generation, cancel_rx) => {
             Err(SshError::Other("Connection cancelled".into()))

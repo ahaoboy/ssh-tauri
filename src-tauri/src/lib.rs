@@ -26,8 +26,21 @@ pub fn run() {
 
     info!("Starting SSH Tauri application");
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_fs::init())
+        // Both plugins are granted in `capabilities/*.json`; register them or
+        // the frontend calls (`platform()`, clipboard) fail at runtime.
+        .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_clipboard_manager::init());
+
+    #[cfg(target_os = "windows")]
+    let builder = builder
+        // .plugin(tauri_plugin_media::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}));
+
+    builder
         .manage(AppState {
             ssh: Mutex::new(None),
             connect_cancel: ConnectCancel::default(),

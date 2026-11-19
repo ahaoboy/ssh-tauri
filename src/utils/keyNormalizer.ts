@@ -23,9 +23,7 @@ export function normalizePrivateKey(raw: string): string {
 
   // Step 2: detect key type from header
   const firstLine = text.split("\n")[0] || "";
-  const headerMatch = firstLine.match(
-    /-{2,}BEGIN\s(.{1,70}PRIVATE\sKEY)-{2,}/i,
-  );
+  const headerMatch = firstLine.match(/-{2,}BEGIN\s(.{1,70}PRIVATE\sKEY)-{2,}/i);
   const keyType = headerMatch ? headerMatch[1] : "OPENSSH PRIVATE KEY";
 
   // Step 3: strip PEM boundary lines
