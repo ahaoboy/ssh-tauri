@@ -6,6 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useAutoOrientation } from "./hooks/useAutoOrientation";
 import { isMobile } from "./utils/platform";
 import { translate, toHtmlLang } from "./i18n";
+import { pushTerminalData } from "./utils/terminalBuffer";
 import { useConnectionStore } from "./store/useConnectionStore";
 import { useSettingsStore } from "./store/useSettingsStore";
 import LoginForm from "./components/LoginForm";
@@ -38,6 +39,25 @@ export default function App() {
         else unlisten = fn;
       })
       .catch((e) => console.error("Failed to listen for ssh-closed:", e));
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  // Capture terminal output from the very first byte, even before the
+  // (lazy-loaded) terminal has mounted.
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+
+    listen<string>("ssh-data", (event) => pushTerminalData(event.payload))
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch((e) => console.error("Failed to listen for ssh-data:", e));
 
     return () => {
       disposed = true;

@@ -2,7 +2,6 @@
 
 import { useRef, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PhysicalSize } from "@tauri-apps/api/dpi";
 import { Terminal } from "@xterm/xterm";
@@ -11,6 +10,7 @@ import "@xterm/xterm/css/xterm.css";
 import { Box } from "@mui/material";
 import { isMobile } from "../utils/platform";
 import { readClipboardText } from "../utils/clipboard";
+import { attachTerminalWriter } from "../utils/terminalBuffer";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
 import { useTwoFingerScroll } from "../hooks/useTwoFingerScroll";
 import { useConnectionStore } from "../store/useConnectionStore";
@@ -128,10 +128,8 @@ export default function TerminalView() {
     };
     container.addEventListener("paste", onPaste, true);
 
-    // Backend → terminal data
-    const unlistenData = listen<string>("ssh-data", (event) => {
-      term.write(event.payload);
-    });
+    // Backend → terminal data (buffered until this point by terminalBuffer)
+    const detachWriter = attachTerminalWriter((data) => term.write(data));
 
     // Keep the backend PTY size in sync with the rendered terminal
     const resizeSubscription = term.onResize(({ cols, rows }) => {
@@ -147,7 +145,7 @@ export default function TerminalView() {
       container.removeEventListener("paste", onPaste, true);
       observer.disconnect();
       resizeSubscription.dispose();
-      unlistenData.then((unlisten) => unlisten()).catch(() => {});
+      detachWriter();
       term.dispose();
       termRef.current = null;
     };

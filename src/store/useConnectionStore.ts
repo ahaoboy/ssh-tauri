@@ -7,6 +7,7 @@ import type { ParsedSshInput } from "../utils/sshCommandParser";
 import type { TranslationKey } from "../i18n/translations";
 import { normalizePrivateKey } from "../utils/keyNormalizer";
 import { isMobile } from "../utils/platform";
+import { resetTerminalBuffer } from "../utils/terminalBuffer";
 import {
   loadAllConfigs,
   saveConfig,
@@ -272,6 +273,8 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
     const state = get();
     if (!state.host || !state.username || state.connectionState === "connecting") return;
 
+    // A new session must not inherit output buffered from a previous one.
+    resetTerminalBuffer();
     set({ connectionState: "connecting", error: "", errorHint: "" });
 
     try {
