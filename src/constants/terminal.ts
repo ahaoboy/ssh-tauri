@@ -52,18 +52,17 @@ export const TERMINAL_THEME_LIGHT: ITheme = {
   brightWhite: "#8c959f",
 };
 
-/** Backward-compatible alias (dark theme). */
-export const TERMINAL_THEME = TERMINAL_THEME_DARK;
-
 /** Header / toolbar chrome colors for light and dark modes. */
 export const CHROME_COLORS = {
   dark: {
     bg: "rgba(22, 27, 34, 0.95)",
     border: "rgba(255, 255, 255, 0.12)",
+    scrollbar: "#30363d",
   },
   light: {
     bg: "rgba(255, 255, 255, 0.95)",
     border: "rgba(0, 0, 0, 0.12)",
+    scrollbar: "#d0d7de",
   },
 };
 

@@ -39,18 +39,6 @@ export function loadAllConfigs(): SavedConfig[] {
   return configs;
 }
 
-/** Load a single configuration by id. */
-export function loadConfig(id: string): SavedConfig | null {
-  const raw = localStorage.getItem(`${STORAGE_KEY}:${id}`);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as SavedConfig;
-  } catch (e) {
-    console.warn("Failed to load config:", e);
-    return null;
-  }
-}
-
 /** Save a configuration (creates or updates). Returns the saved config. */
 export function saveConfig(config: SavedConfig): void {
   const ids = getIndex();

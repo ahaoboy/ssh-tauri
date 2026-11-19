@@ -1,6 +1,6 @@
-// ── SSH login form component ─────────────────────────────────────────────
+// ── SSH login form ───────────────────────────────────────────────────────
 
-import { useState, useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   Box,
@@ -15,37 +15,47 @@ import {
   Paper,
   Select,
   Snackbar,
+  Stack,
   TextField,
   Tooltip,
-  Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
 import {
-  Visibility,
-  VisibilityOff,
+  ContentPaste,
+  Delete,
   Key,
   Password,
   Save,
-  Delete,
-  ContentPaste,
   Translate,
+  Visibility,
+  VisibilityOff,
 } from "@mui/icons-material";
 import { useShallow } from "zustand/react/shallow";
 import type { AuthMethod } from "../types";
 import type { ParsedSshInput } from "../utils/sshCommandParser";
+import { parseSshInput } from "../utils/sshCommandParser";
 import { normalizePrivateKey } from "../utils/keyNormalizer";
 import { readClipboardText } from "../utils/clipboard";
-import { parseSshInput } from "../utils/sshCommandParser";
 import { useConnectionStore, type FormField } from "../store/useConnectionStore";
 import { useTranslation } from "../i18n";
+import {
+  centeredScreen,
+  pillButton,
+  topActions,
+  actionButton,
+  actionRow,
+  iconActionButton,
+  tooltipChild,
+} from "../styles";
 
-// ── Component ────────────────────────────────────────────────────────────
+const NEW_CONFIG = "__new__";
+
+type Notice = { severity: "success" | "error"; message: string } | null;
 
 export default function LoginForm() {
   const { t, language, toggleLanguage } = useTranslation();
-  const theme = useTheme();
-  const isNarrow = useMediaQuery(theme.breakpoints.down("sm"));
+  const isNarrow = useMediaQuery(useTheme().breakpoints.down("sm"));
 
   const form = useConnectionStore(
     useShallow((state) => ({
@@ -66,89 +76,65 @@ export default function LoginForm() {
     })),
   );
 
-  const setField = useConnectionStore((state) => state.setField);
-  const setAuthMethod = useConnectionStore((state) => state.setAuthMethod);
-  const loadConfig = useConnectionStore((state) => state.loadConfig);
-  const resetForm = useConnectionStore((state) => state.resetForm);
-  const saveCurrentConfig = useConnectionStore((state) => state.saveCurrentConfig);
-  const removeConfig = useConnectionStore((state) => state.removeConfig);
-  const connect = useConnectionStore((state) => state.connect);
-  const cancelConnect = useConnectionStore((state) => state.cancelConnect);
-  const applyParsedInput = useConnectionStore((state) => state.applyParsedInput);
-  const hydrateIdentityFile = useConnectionStore((state) => state.hydrateIdentityFile);
+  const {
+    setField,
+    setAuthMethod,
+    loadConfig,
+    resetForm,
+    saveCurrentConfig,
+    removeConfig,
+    connect,
+    cancelConnect,
+    applyParsedInput,
+    hydrateIdentityFile,
+  } = useConnectionStore.getState();
 
   const [showPassword, setShowPassword] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [notice, setNotice] = useState<{ severity: "success" | "error"; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<Notice>(null);
 
-  // ── Handlers ────────────────────────────────────────────────
-  const handleFieldChange = useCallback(
-    (field: FormField, value: string) => setField(field, value),
+  const set = useCallback(
+    (field: FormField) => (event: React.ChangeEvent<HTMLInputElement>) =>
+      setField(field, event.target.value),
     [setField],
   );
 
-  const handlePrivateKeyBlur = useCallback(() => {
-    if (form.privateKey.trim()) {
-      const normalized = normalizePrivateKey(form.privateKey);
-      if (normalized) setField("privateKey", normalized);
-    }
-  }, [form.privateKey, setField]);
-
-  /** Apply parsed clipboard data, including reading a referenced key file. */
+  /** Apply parsed clipboard data, loading a referenced `-i` key file. */
   const applyParsed = useCallback(
     async (parsed: ParsedSshInput) => {
       applyParsedInput(parsed);
-
       const loaded = parsed.identityFile ? await hydrateIdentityFile(parsed.identityFile) : false;
-
-      setNotice({
-        severity: "success",
-        message: t(loaded ? "pasteKeyLoaded" : "pasteSuccess"),
-      });
+      setNotice({ severity: "success", message: t(loaded ? "pasteKeyLoaded" : "pasteSuccess") });
     },
     [applyParsedInput, hydrateIdentityFile, t],
   );
 
-  /** Parse clipboard text and fill the form. Returns false when nothing matched. */
-  const fillFromText = useCallback(
-    async (text: string): Promise<boolean> => {
-      const parsed = parseSshInput(text);
-      if (!parsed) return false;
-      await applyParsed(parsed);
-      return true;
-    },
-    [applyParsed],
-  );
-
-  const handlePasteFromClipboard = useCallback(async () => {
+  const handlePaste = useCallback(async () => {
     try {
-      const text = await readClipboardText();
-      if (!(await fillFromText(text))) {
+      const parsed = parseSshInput(await readClipboardText());
+      if (!parsed) {
         setNotice({ severity: "error", message: t("pasteNoMatch") });
+        return;
       }
+      await applyParsed(parsed);
     } catch (e) {
       console.warn("Clipboard read failed:", e);
       setNotice({ severity: "error", message: t("pasteFailed") });
     }
-  }, [fillFromText, t]);
+  }, [applyParsed, t]);
 
-  // Paste anywhere on the login page to auto-fill (unless typing into a field).
+  // Paste an ssh command anywhere on the page to auto-fill the form.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      const text = event.clipboardData?.getData("text/plain") ?? "";
-      if (!text.trim()) return;
-
-      const parsed = parseSshInput(text);
+      const parsed = parseSshInput(event.clipboardData?.getData("text/plain") ?? "");
       if (!parsed) return;
 
-      const target = event.target as HTMLElement | null;
-      const editable = target?.closest("input, textarea, [contenteditable='true']");
-      // A key pasted into the key field should be pasted normally.
-      if (editable && parsed.kind === "privateKey") return;
-      // Inside other fields, only hijack full ssh commands.
-      if (editable && parsed.kind !== "ssh" && parsed.kind !== "url") return;
+      const editable = (event.target as HTMLElement | null)?.closest(
+        "input, textarea, [contenteditable='true']",
+      );
+      // Let real fields handle their own content: keys go into the key field,
+      // and only full ssh commands are hijacked from other inputs.
+      if (editable && (parsed.kind === "privateKey" || parsed.kind === "target")) return;
 
       event.preventDefault();
       void applyParsed(parsed);
@@ -158,40 +144,23 @@ export default function LoginForm() {
     return () => document.removeEventListener("paste", onPaste, true);
   }, [applyParsed]);
 
-  // ── Render ─────────────────────────────────────────────────
+  // A new selection always starts with a clean delete confirmation.
+  useEffect(() => setConfirmDelete(false), [form.selectedConfigId]);
+
+  const canSave = Boolean(form.host && form.username) && !form.connecting;
+
   return (
-    <Box
-      sx={{
-        position: "relative",
-        display: "flex",
-        minHeight: "100dvh",
-        alignItems: "center",
-        justifyContent: "center",
-        p: 2,
-        pt: "calc(var(--safe-area-top, 0px) + 16px)",
-        pb: "calc(var(--safe-area-bottom, 0px) + 16px)",
-      }}
-    >
+    <Box sx={centeredScreen}>
       {/* Top-right actions: paste + language switcher */}
-      <Box
-        sx={{
-          position: "fixed",
-          top: "calc(var(--safe-area-top, 0px) + 8px)",
-          right: "calc(var(--safe-area-right, 0px) + 12px)",
-          zIndex: (theme2) => theme2.zIndex.appBar,
-          display: "flex",
-          alignItems: "center",
-          gap: 1,
-        }}
-      >
+      <Box sx={topActions}>
         <Tooltip title={t("pasteHint")}>
           <Button
             size="small"
             variant="outlined"
             color="inherit"
-            onClick={handlePasteFromClipboard}
+            onClick={handlePaste}
             startIcon={<ContentPaste fontSize="small" />}
-            sx={{ textTransform: "none", minWidth: 0, borderRadius: 5, px: 1.5 }}
+            sx={pillButton}
           >
             {t("pasteFromClipboard")}
           </Button>
@@ -203,7 +172,7 @@ export default function LoginForm() {
             color="inherit"
             onClick={toggleLanguage}
             startIcon={<Translate fontSize="small" />}
-            sx={{ textTransform: "none", minWidth: 0, borderRadius: 5, px: 1.5 }}
+            sx={pillButton}
           >
             {language === "zh" ? "中文" : "EN"}
           </Button>
@@ -216,89 +185,68 @@ export default function LoginForm() {
           width: "100%",
           maxWidth: 440,
           p: isNarrow ? 2 : 4,
-          ...(isNarrow && { bgcolor: "transparent" }),
+          bgcolor: isNarrow ? "transparent" : undefined,
         }}
       >
-        {/* ── Header ─────────────────────────────────── */}
         <Box sx={{ textAlign: "center", mb: 3 }}>
-          <Box
-            component="a"
-            href="https://github.com/ahaoboy/ssh-tauri"
-            target="_blank"
-            rel="noopener noreferrer"
-            sx={{ display: "inline-block", cursor: "pointer" }}
-          >
-            <Box
-              component="img"
-              src="/icon.png"
-              alt={t("appTitle")}
-              sx={{ width: 100, height: 100 }}
-            />
-          </Box>
-          <Typography variant="h5" sx={{ fontWeight: 600 }} gutterBottom>
+          <Box component="img" src="/icon.png" alt={t("appTitle")} sx={{ width: 88, height: 88 }} />
+          <Box component="h1" sx={{ m: 0, mt: 1, fontSize: "1.4rem", fontWeight: 600 }}>
             {t("appTitle")}
-          </Typography>
+          </Box>
         </Box>
 
-        {/* ── Saved configs quick-select ─────────────── */}
-        <FormControl size="small" fullWidth sx={{ mb: 1.5 }}>
-          <InputLabel>{t("savedConfigs")}</InputLabel>
-          <Select
-            value={form.selectedConfigId}
-            label={t("savedConfigs")}
-            onChange={(e) => {
-              const id = e.target.value;
-              if (id === "__new__") {
-                resetForm();
-                return;
-              }
-              const cfg = form.savedConfigs.find((c) => c.id === id);
-              if (cfg) loadConfig(cfg);
-            }}
-          >
-            <MenuItem value="__new__" dense>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "primary.main" }}>
-                {t("newConfig")}
-              </Box>
-            </MenuItem>
-            {form.savedConfigs.length === 0 ? (
-              <MenuItem disabled dense>
-                <em>{t("noSavedConfigs")}</em>
-              </MenuItem>
-            ) : (
-              form.savedConfigs.map((cfg) => (
-                <MenuItem key={cfg.id} value={cfg.id} dense>
-                  {cfg.label || `${cfg.username}@${cfg.host}:${cfg.port}`}
-                </MenuItem>
-              ))
-            )}
-          </Select>
-        </FormControl>
-
-        {/* ── Form ───────────────────────────────────── */}
-        <Box
+        <Stack
           component="form"
+          spacing={2}
           onSubmit={(e) => {
             e.preventDefault();
             if (!form.connecting) void connect();
           }}
-          sx={{ display: "flex", flexDirection: "column", gap: 2 }}
         >
-          {/* Config name */}
+          {/* Saved configs */}
+          <FormControl fullWidth>
+            <InputLabel>{t("savedConfigs")}</InputLabel>
+            <Select
+              value={form.selectedConfigId}
+              label={t("savedConfigs")}
+              onChange={(e) => {
+                const id = e.target.value;
+                if (id === NEW_CONFIG) {
+                  resetForm();
+                  return;
+                }
+                const config = form.savedConfigs.find((c) => c.id === id);
+                if (config) loadConfig(config);
+              }}
+            >
+              <MenuItem value={NEW_CONFIG}>{t("newConfig")}</MenuItem>
+              {form.savedConfigs.length === 0 ? (
+                <MenuItem value="" disabled>
+                  <em>{t("noSavedConfigs")}</em>
+                </MenuItem>
+              ) : (
+                form.savedConfigs.map((config) => (
+                  <MenuItem key={config.id} value={config.id}>
+                    {config.label || `${config.username}@${config.host}:${config.port}`}
+                  </MenuItem>
+                ))
+              )}
+            </Select>
+          </FormControl>
+
           <TextField
             label={t("configName")}
             placeholder={t("configNamePlaceholder")}
             value={form.label}
-            onChange={(e) => handleFieldChange("label", e.target.value)}
+            onChange={set("label")}
           />
 
-          {/* Host + Port */}
-          <Box sx={{ display: "flex", gap: 1.5 }}>
+          <Stack direction="row" spacing={1.5}>
             <TextField
               label={t("host")}
               placeholder={t("hostPlaceholder")}
               value={form.host}
-              onChange={(e) => handleFieldChange("host", e.target.value)}
+              onChange={set("host")}
               required
               sx={{ flex: 2 }}
             />
@@ -306,23 +254,21 @@ export default function LoginForm() {
               label={t("port")}
               type="number"
               value={form.port}
-              onChange={(e) => handleFieldChange("port", e.target.value)}
+              onChange={set("port")}
               slotProps={{ htmlInput: { min: 1, max: 65535 } }}
               sx={{ flex: 1 }}
             />
-          </Box>
+          </Stack>
 
-          {/* Username */}
           <TextField
             label={t("username")}
             placeholder={t("usernamePlaceholder")}
             value={form.username}
-            onChange={(e) => handleFieldChange("username", e.target.value)}
+            onChange={set("username")}
             required
           />
 
-          {/* Auth method */}
-          <FormControl>
+          <FormControl fullWidth>
             <InputLabel>{t("authentication")}</InputLabel>
             <Select
               value={form.authMethod}
@@ -340,13 +286,12 @@ export default function LoginForm() {
             </Select>
           </FormControl>
 
-          {/* Password / Private Key */}
           {form.authMethod === "password" ? (
             <TextField
               label={t("passwordLabel")}
               type={showPassword ? "text" : "password"}
               value={form.password}
-              onChange={(e) => handleFieldChange("password", e.target.value)}
+              onChange={set("password")}
               placeholder="••••••••"
               slotProps={{
                 input: {
@@ -354,10 +299,10 @@ export default function LoginForm() {
                     <InputAdornment position="end">
                       <IconButton
                         size="small"
-                        onClick={() => setShowPassword((v) => !v)}
                         edge="end"
                         tabIndex={-1}
-                        aria-label={showPassword ? t("hidePassword") : t("showPassword")}
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={t(showPassword ? "hidePassword" : "showPassword")}
                       >
                         {showPassword ? <VisibilityOff /> : <Visibility />}
                       </IconButton>
@@ -367,56 +312,51 @@ export default function LoginForm() {
               }}
             />
           ) : (
-            <>
-              {form.identityFile && !form.privateKey && (
-                <FormHelperText sx={{ mx: 0, mt: -1 }}>
-                  {t("identityFileHint", { path: form.identityFile })}
-                </FormHelperText>
-              )}
+            <Stack spacing={0.5}>
               <TextField
                 label={t("privateKeyLabel")}
                 multiline
                 minRows={4}
                 maxRows={8}
                 value={form.privateKey}
-                onChange={(e) => handleFieldChange("privateKey", e.target.value)}
-                onBlur={handlePrivateKeyBlur}
+                onChange={set("privateKey")}
                 placeholder={t("privateKeyPlaceholder")}
-                slotProps={{
-                  htmlInput: {
-                    sx: { fontFamily: "monospace", fontSize: 13 },
-                  },
+                onBlur={() => {
+                  const key = normalizePrivateKey(form.privateKey);
+                  if (key && key !== form.privateKey) setField("privateKey", key);
                 }}
+                slotProps={{ htmlInput: { sx: { fontFamily: "monospace", fontSize: 13 } } }}
               />
-            </>
+              {form.identityFile && !form.privateKey && (
+                <FormHelperText>
+                  {t("identityFileHint", { path: form.identityFile })}
+                </FormHelperText>
+              )}
+            </Stack>
           )}
 
-          {/* Remote command (-t flag) */}
           <TextField
             label={t("commandLabel")}
             placeholder={t("commandPlaceholder")}
             value={form.command}
-            onChange={(e) => handleFieldChange("command", e.target.value)}
+            onChange={set("command")}
           />
 
-          {/* Error */}
           {form.error && (
-            <FormHelperText error sx={{ mx: 0, whiteSpace: "pre-line" }}>
+            <FormHelperText error sx={{ whiteSpace: "pre-line" }}>
               {form.error}
               {form.errorHint ? `\n\n${t(form.errorHint)}` : ""}
             </FormHelperText>
           )}
 
-          {/* Action buttons */}
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <Box sx={actionRow}>
             {form.connecting ? (
               <Button
-                type="button"
                 variant="outlined"
                 color="error"
                 onClick={() => void cancelConnect()}
                 startIcon={<CircularProgress size={16} color="inherit" />}
-                sx={{ flex: 2 }}
+                sx={{ ...actionButton, flex: 2 }}
               >
                 {t("cancel")}
               </Button>
@@ -425,67 +365,55 @@ export default function LoginForm() {
                 type="submit"
                 variant="contained"
                 disabled={!form.host || !form.username}
-                sx={{ flex: 2 }}
+                sx={{ ...actionButton, flex: 2 }}
               >
                 {t("connect")}
               </Button>
             )}
 
             <Tooltip title={t("saveConfig")}>
-              <span>
+              <Box component="span" sx={tooltipChild}>
                 <Button
                   variant="contained"
-                  color="primary"
-                  onClick={() => saveCurrentConfig()}
-                  disabled={!form.host || !form.username || form.connecting}
+                  onClick={saveCurrentConfig}
+                  disabled={!canSave}
                   aria-label={t("saveConfig")}
-                  sx={{ minWidth: 40, px: 1, height: "100%" }}
+                  sx={iconActionButton}
                 >
                   <Save fontSize="small" />
                 </Button>
-              </span>
+              </Box>
             </Tooltip>
 
             {form.selectedConfigId && (
-              <Tooltip title={confirmDelete ? t("confirmDeleteHint") : t("deleteConfig")}>
+              <Tooltip title={t(confirmDelete ? "confirmDeleteHint" : "deleteConfig")}>
                 <Button
                   variant="contained"
                   color={confirmDelete ? "warning" : "error"}
+                  disabled={form.connecting}
+                  aria-label={t("deleteConfig")}
                   onClick={() => {
-                    if (!confirmDelete) {
-                      setConfirmDelete(true);
-                      return;
-                    }
-                    setConfirmDelete(false);
+                    if (!confirmDelete) return setConfirmDelete(true);
                     removeConfig(form.selectedConfigId);
                     resetForm();
                   }}
-                  onBlur={() => setConfirmDelete(false)}
-                  disabled={form.connecting}
-                  aria-label={t("deleteConfig")}
-                  sx={{ minWidth: 40, px: 1, height: "100%" }}
+                  sx={iconActionButton}
                 >
                   <Delete fontSize="small" />
                 </Button>
               </Tooltip>
             )}
           </Box>
-        </Box>
+        </Stack>
       </Paper>
 
-      {/* Paste feedback */}
       <Snackbar
         open={notice !== null}
         autoHideDuration={2600}
         onClose={() => setNotice(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       >
-        <Alert
-          severity={notice?.severity ?? "info"}
-          variant="filled"
-          onClose={() => setNotice(null)}
-          sx={{ width: "100%" }}
-        >
+        <Alert severity={notice?.severity} variant="filled" onClose={() => setNotice(null)}>
           {notice?.message}
         </Alert>
       </Snackbar>

@@ -1,16 +1,20 @@
-// ── MUI theme with automatic dark / light mode support ────────────────────
+// ── MUI theme: palette, typography, component defaults and global CSS ────
 
 import { createTheme } from "@mui/material/styles";
 
 /**
- * Create an MUI theme that adapts to the user's system preference.
- * Uses CSS media query `prefers-color-scheme` for automatic detection.
+ * Create the application theme.
+ * `mode` follows the system `prefers-color-scheme` preference.
  */
-export function createAppTheme(prefersDark: boolean) {
+export function createAppTheme(mode: "light" | "dark") {
   return createTheme({
     palette: {
-      mode: prefersDark ? "dark" : "light",
+      mode,
+      ...(mode === "dark"
+        ? { background: { default: "#0d1117", paper: "#161b22" } }
+        : { background: { default: "#f6f8fa", paper: "#ffffff" } }),
     },
+    shape: { borderRadius: 10 },
     typography: {
       fontFamily: [
         "-apple-system",
@@ -21,29 +25,38 @@ export function createAppTheme(prefersDark: boolean) {
         "Arial",
         "sans-serif",
       ].join(","),
+      h5: { fontWeight: 600 },
     },
     components: {
-      MuiTextField: {
-        defaultProps: {
-          size: "small",
-          fullWidth: true,
+      MuiCssBaseline: {
+        styleOverrides: {
+          // Safe-area insets (the viewport meta tag uses `viewport-fit=cover`)
+          ":root": {
+            "--safe-area-top": "env(safe-area-inset-top, 0px)",
+            "--safe-area-bottom": "env(safe-area-inset-bottom, 0px)",
+            "--safe-area-left": "env(safe-area-inset-left, 0px)",
+            "--safe-area-right": "env(safe-area-inset-right, 0px)",
+          },
+          body: {
+            margin: 0,
+            // Prevent pinch-zoom and double-tap zoom
+            touchAction: "manipulation",
+          },
+          "*": {
+            WebkitTapHighlightColor: "transparent",
+            WebkitTouchCallout: "none",
+          },
+          ".xterm": { padding: 4 },
         },
       },
+      MuiTextField: { defaultProps: { size: "small", fullWidth: true } },
+      MuiSelect: { defaultProps: { size: "small" } },
       MuiButton: {
-        defaultProps: {
-          size: "medium",
-        },
+        defaultProps: { size: "medium", disableElevation: true },
+        styleOverrides: { root: { textTransform: "none" } },
       },
-      MuiSelect: {
-        defaultProps: {
-          size: "small",
-        },
-      },
-      MuiDialog: {
-        defaultProps: {
-          fullWidth: true,
-        },
-      },
+      MuiTooltip: { defaultProps: { enterTouchDelay: 400 } },
+      MuiDialog: { defaultProps: { fullWidth: true } },
     },
   });
 }

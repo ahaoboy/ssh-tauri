@@ -1,18 +1,16 @@
 // ── Terminal header bar ─────────────────────────────────────────────────
 
+import { useCallback, useState } from "react";
 import { AppBar, IconButton, Toolbar, Tooltip, Typography } from "@mui/material";
-import { useState, useCallback } from "react";
 import {
-  Terminal as TerminalIcon,
+  KeyboardDoubleArrowDown,
   Logout,
   ScreenRotation,
-  KeyboardDoubleArrowDown,
+  Terminal as TerminalIcon,
 } from "@mui/icons-material";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
-import { useTranslation } from "../i18n";
 import { writeClipboardText } from "../utils/clipboard";
-
-// ── Props ────────────────────────────────────────────────────────────────
+import { useTranslation } from "../i18n";
 
 interface TerminalHeaderProps {
   username: string;
@@ -24,8 +22,6 @@ interface TerminalHeaderProps {
   onToggleToolbar: () => void;
 }
 
-// ── Component ────────────────────────────────────────────────────────────
-
 export default function TerminalHeader({
   username,
   host,
@@ -35,21 +31,21 @@ export default function TerminalHeader({
   toolbarOpen,
   onToggleToolbar,
 }: TerminalHeaderProps) {
-  const [copied, setCopied] = useState(false);
-  const { chrome } = useTerminalTheme();
   const { t } = useTranslation();
+  const { chrome } = useTerminalTheme();
+  const [copied, setCopied] = useState(false);
 
-  const connectionString = `${username}@${host}:${port}`;
+  const connection = `${username}@${host}:${port}`;
 
-  const handleCopy = useCallback(async () => {
+  const copy = useCallback(async () => {
     try {
-      await writeClipboardText(connectionString);
+      await writeClipboardText(connection);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch (e) {
       console.warn("Clipboard write failed:", e);
     }
-  }, [connectionString]);
+  }, [connection]);
 
   return (
     <AppBar
@@ -69,18 +65,18 @@ export default function TerminalHeader({
           variant="body2"
           color="text.secondary"
           noWrap
-          onClick={handleCopy}
-          title={t("copyConnection", { connection: connectionString })}
+          onClick={copy}
+          title={t("copyConnection", { connection })}
           sx={{
             flex: 1,
-            fontFamily: "monospace",
             ml: 0.5,
+            fontFamily: "monospace",
             cursor: "pointer",
             userSelect: "none",
             "&:hover": { color: "text.primary" },
           }}
         >
-          {copied ? t("copied") : connectionString}
+          {copied ? t("copied") : connection}
         </Typography>
 
         <Tooltip title={t("toggleToolbar")}>
@@ -88,8 +84,8 @@ export default function TerminalHeader({
             <KeyboardDoubleArrowDown
               sx={{
                 fontSize: 18,
-                transform: toolbarOpen ? "rotate(180deg)" : "none",
                 transition: "transform 0.2s",
+                transform: toolbarOpen ? "rotate(180deg)" : "none",
               }}
             />
           </IconButton>

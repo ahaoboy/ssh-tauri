@@ -11,3 +11,8 @@ export function isMobile(): boolean {
     return /android|iphone|ipad|ipod/i.test(navigator.userAgent);
   }
 }
+
+/** Whether the page runs inside a Tauri webview (vs. a plain browser). */
+export function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}

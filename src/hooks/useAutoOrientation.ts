@@ -3,7 +3,7 @@
 import { useLayoutEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PhysicalSize } from "@tauri-apps/api/dpi";
-import { isMobile } from "../utils/platform";
+import { isMobile, isTauri } from "../utils/platform";
 
 export type Orientation = "portrait" | "landscape";
 
@@ -13,7 +13,7 @@ export type Orientation = "portrait" | "landscape";
  */
 export function useAutoOrientation(target: Orientation) {
   useLayoutEffect(() => {
-    if (isMobile()) return;
+    if (!isTauri() || isMobile()) return;
 
     let cancelled = false;
     (async () => {

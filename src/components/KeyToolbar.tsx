@@ -1,109 +1,109 @@
 // ── Collapsible virtual keyboard toolbar ────────────────────────────────
 
-import { Box, Button, Stack, SxProps, Theme } from "@mui/material";
-import { useRef, useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Box, Button, Stack } from "@mui/material";
 import {
-  KeyboardArrowUp,
+  BackspaceOutlined,
+  ContentCopy,
+  ContentPaste,
   KeyboardArrowDown,
   KeyboardArrowLeft,
   KeyboardArrowRight,
-  Tab,
-  BackspaceOutlined,
+  KeyboardArrowUp,
   KeyboardReturn,
-  ContentCopy,
-  ContentPaste,
+  Tab,
 } from "@mui/icons-material";
 import { KEY_SEQUENCES } from "../constants/terminal";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
 import { readClipboardText } from "../utils/clipboard";
 
-// ── Key definitions (single source of truth) ─────────────────────────────
-
 interface KeyDef {
   id: string;
   icon: React.ReactNode;
   label?: string;
-  narrowSx?: SxProps<Theme>;
-  /** `true` for paste (clipboard), otherwise sends KEY_SEQUENCES[id]. */
-  isPaste?: boolean;
+  /** Reads the clipboard instead of sending a fixed sequence. */
+  paste?: boolean;
 }
 
-/** Key order for the wide (1-row wrap) layout. */
-const WIDE_KEYS: KeyDef[] = [
+const KEYS: KeyDef[] = [
   { id: "arrowUp", icon: <KeyboardArrowUp /> },
   { id: "arrowDown", icon: <KeyboardArrowDown /> },
   { id: "arrowLeft", icon: <KeyboardArrowLeft /> },
   { id: "arrowRight", icon: <KeyboardArrowRight /> },
   { id: "tab", icon: <Tab />, label: "Tab" },
   { id: "delete", icon: <BackspaceOutlined />, label: "Del" },
-  { id: "enter", icon: <KeyboardReturn />, label: "Enter", narrowSx: { flex: 1, maxWidth: 120 } },
+  { id: "enter", icon: <KeyboardReturn />, label: "Enter" },
   { id: "ctrlC", icon: <ContentCopy />, label: "C" },
-  { id: "paste", icon: <ContentPaste />, label: "V", isPaste: true },
+  { id: "paste", icon: <ContentPaste />, label: "V", paste: true },
 ];
 
-/** Key order for the narrow (2-row) layout. */
-const NARROW_ROWS: KeyDef[][] = [WIDE_KEYS.slice(0, 6), WIDE_KEYS.slice(6)];
-
-// ── Props ────────────────────────────────────────────────────────────────
+/** Below this width the keys wrap onto two rows. */
+const NARROW_WIDTH = 440;
 
 interface KeyToolbarProps {
   onSendKey: (data: string) => void;
   open: boolean;
 }
 
-// ── Component ────────────────────────────────────────────────────────────
-
 export default function KeyToolbar({ onSendKey, open }: KeyToolbarProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   const { chrome } = useTerminalTheme();
 
-  // ── Dynamically decide 1-row vs 2-row layout ───────────────────
-  // Total minimum width ≈ 9 buttons × 44px + 8 gaps × 6px + 2×12px padding
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setNarrow(entry.contentRect.width < 440);
-    });
+    const observer = new ResizeObserver(([entry]) =>
+      setNarrow(entry.contentRect.width < NARROW_WIDTH),
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  // ── Handlers ────────────────────────────────────────────────────
-  const handlePress = useCallback(
-    (id: string) => {
-      const seq = KEY_SEQUENCES[id];
-      if (seq) onSendKey(seq);
+  const press = useCallback(
+    async (key: KeyDef) => {
+      if (!key.paste) {
+        const sequence = KEY_SEQUENCES[key.id];
+        if (sequence) onSendKey(sequence);
+        return;
+      }
+      try {
+        const text = await readClipboardText();
+        if (text) onSendKey(text);
+      } catch (e) {
+        console.warn("Clipboard read failed:", e);
+      }
     },
     [onSendKey],
   );
 
-  const handlePaste = useCallback(async () => {
-    try {
-      const text = await readClipboardText();
-      if (text) onSendKey(text);
-    } catch (e) {
-      console.warn("Clipboard read failed:", e);
-    }
-  }, [onSendKey]);
-
-  /** Resolve onClick for a key def. */
-  const getClick = useCallback(
-    (k: KeyDef) => (k.isPaste ? handlePaste : () => handlePress(k.id)),
-    [handlePaste, handlePress],
+  const renderKey = (key: KeyDef) => (
+    <Button
+      key={key.id}
+      variant="outlined"
+      size="small"
+      color="inherit"
+      onClick={() => void press(key)}
+      sx={{
+        minWidth: 44,
+        minHeight: 40,
+        px: 1,
+        fontSize: 11,
+        fontWeight: 600,
+        borderColor: chrome.border,
+        color: "text.secondary",
+      }}
+    >
+      {key.icon}
+      {key.label && (
+        <Box component="span" sx={{ ml: 0.5 }}>
+          {key.label}
+        </Box>
+      )}
+    </Button>
   );
 
-  // ── Render ──────────────────────────────────────────────────────
-  const renderKey = (k: KeyDef) => (
-    <KeyBtn
-      key={k.id}
-      icon={k.icon}
-      onClick={getClick(k)}
-      label={k.label}
-      sx={narrow ? k.narrowSx : undefined}
-    />
-  );
+  const rows = narrow ? [KEYS.slice(0, 6), KEYS.slice(6)] : [KEYS];
 
   return (
     <Box
@@ -116,75 +116,22 @@ export default function KeyToolbar({ onSendKey, open }: KeyToolbarProps) {
       }}
     >
       {open &&
-        (narrow ? (
-          // ── Narrow: 2-row layout ──────────────────────────────
-          NARROW_ROWS.map((row, i) => (
-            <Stack
-              key={i}
-              direction="row"
-              spacing={0.8}
-              sx={{
-                justifyContent: "center",
-                px: 1.5,
-                pb: i === 0 ? 0.5 : 1.5,
-                pt: i === 0 ? 1.5 : 0,
-              }}
-            >
-              {row.map((k) => renderKey(k))}
-            </Stack>
-          )) // ── Wide: single wrapping row ──────────────────────────
-        ) : (
+        rows.map((row, index) => (
           <Stack
+            key={index}
             direction="row"
             spacing={0.8}
-            sx={{ px: 1.5, pb: 1.5, pt: 1.5, justifyContent: "center", flexWrap: "wrap" }}
+            sx={{
+              px: 1.5,
+              pt: index === 0 ? 1.5 : 0,
+              pb: index === rows.length - 1 ? 1.5 : 0.5,
+              justifyContent: "center",
+              flexWrap: "wrap",
+            }}
           >
-            {WIDE_KEYS.map((k) => renderKey(k))}
+            {row.map(renderKey)}
           </Stack>
         ))}
     </Box>
-  );
-}
-
-// ── Key button ───────────────────────────────────────────────────────────
-
-interface KeyBtnProps {
-  icon: React.ReactNode;
-  onClick: () => void;
-  label?: string;
-  sx?: SxProps<Theme>;
-}
-
-function KeyBtn({ icon, onClick, label, sx }: KeyBtnProps) {
-  const { chrome } = useTerminalTheme();
-  return (
-    <Button
-      variant="outlined"
-      size="small"
-      onClick={onClick}
-      color="inherit"
-      sx={{
-        minWidth: 44,
-        minHeight: 40,
-        px: 1,
-        fontSize: 11,
-        fontWeight: 600,
-        borderColor: chrome.border,
-        color: "text.secondary",
-        textTransform: "none",
-        ...sx,
-      }}
-    >
-      {label ? (
-        <>
-          {icon}
-          <Box component="span" sx={{ ml: 0.5 }}>
-            {label}
-          </Box>
-        </>
-      ) : (
-        icon
-      )}
-    </Button>
   );
 }

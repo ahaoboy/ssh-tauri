@@ -5,16 +5,15 @@ import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@mui/material/styles";
 import { useMediaQuery } from "@mui/material";
 import { createAppTheme } from "./theme";
-import "./App.css";
 import App from "./App";
 
 /**
- * Root component that detects system color-scheme preference
- * and provides the MUI theme to the entire app.
+ * Provides the MUI theme, following the system colour-scheme preference.
+ * Kept in a child component because `useMediaQuery` needs a theme context.
  */
 function Root() {
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
-  const theme = useMemo(() => createAppTheme(prefersDark), [prefersDark]);
+  const theme = useMemo(() => createAppTheme(prefersDark ? "dark" : "light"), [prefersDark]);
 
   return (
     <ThemeProvider theme={theme}>

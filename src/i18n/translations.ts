@@ -36,6 +36,7 @@ export const en = {
   pasteKeyLoaded: "Filled from clipboard and loaded the key file",
   pasteNoMatch: "No SSH connection info found in the clipboard",
   pasteFailed: "Could not read the clipboard",
+  confirmDeleteHint: "Click again to confirm deletion",
   mobileTimeoutHint:
     'Android 17+: allow the "Nearby devices" (local network) permission for SSH, then retry.',
 
@@ -45,13 +46,7 @@ export const en = {
   toggleToolbar: "Toggle keyboard toolbar",
   toggleOrientation: "Toggle orientation",
   disconnect: "Disconnect",
-
-  // ── Config dialog ────────────────────────────────────────────
-  configDialogEmpty: "No saved configurations yet.",
-  configDialogEmptyHint: "Fill in the connection form and click Save.",
-  close: "Close",
-  authKeyShort: "Key",
-  confirmDeleteHint: "Click again to confirm deletion.",
+  connecting: "Connecting…",
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -91,6 +86,7 @@ export const zh: Record<TranslationKey, string> = {
   pasteKeyLoaded: "已从剪贴板填充，并读取了密钥文件",
   pasteNoMatch: "剪贴板中未找到 SSH 连接信息",
   pasteFailed: "无法读取剪贴板",
+  confirmDeleteHint: "再次点击以确认删除",
   mobileTimeoutHint: "Android 17+：请允许应用使用“附近设备”（本地网络）权限后重试。",
 
   copied: "已复制！",
@@ -98,12 +94,7 @@ export const zh: Record<TranslationKey, string> = {
   toggleToolbar: "切换键盘工具栏",
   toggleOrientation: "切换屏幕方向",
   disconnect: "断开连接",
-
-  configDialogEmpty: "暂无已保存的配置。",
-  configDialogEmptyHint: "填写连接信息后点击“保存”。",
-  close: "关闭",
-  authKeyShort: "密钥",
-  confirmDeleteHint: "再次点击以确认删除。",
+  connecting: "连接中…",
 };
 
 export const dictionaries = { en, zh } as const;
