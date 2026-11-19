@@ -15,6 +15,7 @@ import {
 } from "@mui/icons-material";
 import { KEY_SEQUENCES } from "../constants/terminal";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
+import { readClipboardText } from "../utils/clipboard";
 
 // ── Key definitions (single source of truth) ─────────────────────────────
 
@@ -80,7 +81,7 @@ export default function KeyToolbar({ onSendKey, open }: KeyToolbarProps) {
 
   const handlePaste = useCallback(async () => {
     try {
-      const text = await navigator.clipboard.readText();
+      const text = await readClipboardText();
       if (text) onSendKey(text);
     } catch (e) {
       console.warn("Clipboard read failed:", e);

@@ -1,7 +1,8 @@
 // ── SSH login form component ─────────────────────────────────────────────
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
+  Alert,
   Box,
   Button,
   CircularProgress,
@@ -13,127 +14,202 @@ import {
   MenuItem,
   Paper,
   Select,
+  Snackbar,
   TextField,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
-import { Visibility, VisibilityOff, Key, Password, Save, Delete } from "@mui/icons-material";
-import type { AuthMethod, SavedConfig } from "../types";
+import {
+  Visibility,
+  VisibilityOff,
+  Key,
+  Password,
+  Save,
+  Delete,
+  ContentPaste,
+  Translate,
+} from "@mui/icons-material";
+import { useShallow } from "zustand/react/shallow";
+import type { AuthMethod } from "../types";
+import type { ParsedSshInput } from "../utils/sshCommandParser";
 import { normalizePrivateKey } from "../utils/keyNormalizer";
-import { generateConfigId } from "../utils/configStore";
-
-// ── Props ────────────────────────────────────────────────────────────────
-
-interface LoginFormProps {
-  /** Config label (auto-generated default, user-customizable). */
-  label: string;
-  /** Current form values. */
-  host: string;
-  port: string;
-  username: string;
-  authMethod: AuthMethod;
-  password: string;
-  privateKey: string;
-  /** Optional remote command (SSH -t equivalent). */
-  command: string;
-  /** "true" when a connection attempt is in progress. */
-  connecting: boolean;
-  /** Error message to display. */
-  error: string;
-  /** List of saved configs for quick-load. */
-  savedConfigs: SavedConfig[];
-  /** Called when any field changes. */
-  onChange: (field: string, value: string) => void;
-  /** Called when auth method changes. */
-  onAuthMethodChange: (method: AuthMethod) => void;
-  /** Called when the user clicks Connect. */
-  onConnect: () => void;
-  /** Called when the user cancels an in-flight connection attempt. */
-  onCancel: () => void;
-  /** Called to load a saved config. */
-  onLoadConfig: (config: SavedConfig) => void;
-  /** Called to save current form as a new config. */
-  onSaveConfig: () => void;
-  /** Called to delete the currently selected config. */
-  onDeleteConfig: (id: string) => void;
-  /** Currently selected config ID (controlled). */
-  selectedConfigId: string;
-  /** Called when the dropdown selection changes. */
-  onSelectConfig: (id: string) => void;
-}
-
-/** Return a fresh default config object with a unique id. */
-function getDefaultConfig(): SavedConfig {
-  return {
-    id: generateConfigId(),
-    label: "",
-    host: "",
-    port: "22",
-    username: "",
-    authMethod: "password",
-    password: "",
-    privateKey: "",
-    command: "",
-  };
-}
+import { readClipboardText } from "../utils/clipboard";
+import { parseSshInput } from "../utils/sshCommandParser";
+import { useConnectionStore, type FormField } from "../store/useConnectionStore";
+import { useTranslation } from "../i18n";
 
 // ── Component ────────────────────────────────────────────────────────────
 
-export default function LoginForm({
-  label,
-  host,
-  port,
-  username,
-  authMethod,
-  password,
-  privateKey,
-  command,
-  connecting,
-  error,
-  savedConfigs,
-  onChange,
-  onAuthMethodChange,
-  onConnect,
-  onCancel,
-  onLoadConfig,
-  onSaveConfig,
-  onDeleteConfig,
-  selectedConfigId,
-  onSelectConfig,
-}: LoginFormProps) {
+export default function LoginForm() {
+  const { t, language, toggleLanguage } = useTranslation();
   const theme = useTheme();
   const isNarrow = useMediaQuery(theme.breakpoints.down("sm"));
-  const [showPassword, setShowPassword] = useState(false);
 
-  /** Track manual edits to clear the dropdown selection. */
-  const handleFieldChange = useCallback(
-    (field: string, value: string) => {
-      onSelectConfig("");
-      onChange(field, value);
-    },
-    [onChange],
+  const form = useConnectionStore(
+    useShallow((state) => ({
+      label: state.label,
+      host: state.host,
+      port: state.port,
+      username: state.username,
+      authMethod: state.authMethod,
+      password: state.password,
+      privateKey: state.privateKey,
+      command: state.command,
+      identityFile: state.identityFile,
+      connecting: state.connectionState === "connecting",
+      error: state.error,
+      errorHint: state.errorHint,
+      savedConfigs: state.savedConfigs,
+      selectedConfigId: state.selectedConfigId,
+    })),
   );
 
-  /** Normalize the private key when the user leaves the field. */
-  const handlePrivateKeyBlur = useCallback(() => {
-    if (privateKey.trim()) {
-      handleFieldChange("privateKey", normalizePrivateKey(privateKey));
-    }
-  }, [privateKey, handleFieldChange]);
+  const setField = useConnectionStore((state) => state.setField);
+  const setAuthMethod = useConnectionStore((state) => state.setAuthMethod);
+  const loadConfig = useConnectionStore((state) => state.loadConfig);
+  const resetForm = useConnectionStore((state) => state.resetForm);
+  const saveCurrentConfig = useConnectionStore((state) => state.saveCurrentConfig);
+  const removeConfig = useConnectionStore((state) => state.removeConfig);
+  const connect = useConnectionStore((state) => state.connect);
+  const cancelConnect = useConnectionStore((state) => state.cancelConnect);
+  const applyParsedInput = useConnectionStore((state) => state.applyParsedInput);
+  const hydrateIdentityFile = useConnectionStore((state) => state.hydrateIdentityFile);
 
+  const [showPassword, setShowPassword] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notice, setNotice] = useState<{ severity: "success" | "error"; message: string } | null>(
+    null,
+  );
+
+  // ── Handlers ────────────────────────────────────────────────
+  const handleFieldChange = useCallback(
+    (field: FormField, value: string) => setField(field, value),
+    [setField],
+  );
+
+  const handlePrivateKeyBlur = useCallback(() => {
+    if (form.privateKey.trim()) {
+      const normalized = normalizePrivateKey(form.privateKey);
+      if (normalized) setField("privateKey", normalized);
+    }
+  }, [form.privateKey, setField]);
+
+  /** Apply parsed clipboard data, including reading a referenced key file. */
+  const applyParsed = useCallback(
+    async (parsed: ParsedSshInput) => {
+      applyParsedInput(parsed);
+
+      const loaded = parsed.identityFile ? await hydrateIdentityFile(parsed.identityFile) : false;
+
+      setNotice({
+        severity: "success",
+        message: t(loaded ? "pasteKeyLoaded" : "pasteSuccess"),
+      });
+    },
+    [applyParsedInput, hydrateIdentityFile, t],
+  );
+
+  /** Parse clipboard text and fill the form. Returns false when nothing matched. */
+  const fillFromText = useCallback(
+    async (text: string): Promise<boolean> => {
+      const parsed = parseSshInput(text);
+      if (!parsed) return false;
+      await applyParsed(parsed);
+      return true;
+    },
+    [applyParsed],
+  );
+
+  const handlePasteFromClipboard = useCallback(async () => {
+    try {
+      const text = await readClipboardText();
+      if (!(await fillFromText(text))) {
+        setNotice({ severity: "error", message: t("pasteNoMatch") });
+      }
+    } catch (e) {
+      console.warn("Clipboard read failed:", e);
+      setNotice({ severity: "error", message: t("pasteFailed") });
+    }
+  }, [fillFromText, t]);
+
+  // Paste anywhere on the login page to auto-fill (unless typing into a field).
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!text.trim()) return;
+
+      const parsed = parseSshInput(text);
+      if (!parsed) return;
+
+      const target = event.target as HTMLElement | null;
+      const editable = target?.closest("input, textarea, [contenteditable='true']");
+      // A key pasted into the key field should be pasted normally.
+      if (editable && parsed.kind === "privateKey") return;
+      // Inside other fields, only hijack full ssh commands.
+      if (editable && parsed.kind !== "ssh" && parsed.kind !== "url") return;
+
+      event.preventDefault();
+      void applyParsed(parsed);
+    };
+
+    document.addEventListener("paste", onPaste, true);
+    return () => document.removeEventListener("paste", onPaste, true);
+  }, [applyParsed]);
+
+  // ── Render ─────────────────────────────────────────────────
   return (
     <Box
       sx={{
+        position: "relative",
         display: "flex",
         minHeight: "100dvh",
         alignItems: "center",
         justifyContent: "center",
         p: 2,
-        pt: "calc(var(--safe-area-top) + 16px)",
-        pb: "calc(var(--safe-area-bottom) + 16px)",
+        pt: "calc(var(--safe-area-top, 0px) + 16px)",
+        pb: "calc(var(--safe-area-bottom, 0px) + 16px)",
       }}
     >
+      {/* Top-right actions: paste + language switcher */}
+      <Box
+        sx={{
+          position: "fixed",
+          top: "calc(var(--safe-area-top, 0px) + 8px)",
+          right: "calc(var(--safe-area-right, 0px) + 12px)",
+          zIndex: (theme2) => theme2.zIndex.appBar,
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+        }}
+      >
+        <Tooltip title={t("pasteHint")}>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            onClick={handlePasteFromClipboard}
+            startIcon={<ContentPaste fontSize="small" />}
+            sx={{ textTransform: "none", minWidth: 0, borderRadius: 5, px: 1.5 }}
+          >
+            {t("pasteFromClipboard")}
+          </Button>
+        </Tooltip>
+        <Tooltip title={t("switchLanguage")}>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            onClick={toggleLanguage}
+            startIcon={<Translate fontSize="small" />}
+            sx={{ textTransform: "none", minWidth: 0, borderRadius: 5, px: 1.5 }}
+          >
+            {language === "zh" ? "中文" : "EN"}
+          </Button>
+        </Tooltip>
+      </Box>
+
       <Paper
         elevation={isNarrow ? 0 : 3}
         sx={{
@@ -155,46 +231,42 @@ export default function LoginForm({
             <Box
               component="img"
               src="/icon.png"
-              alt="SSH Client"
+              alt={t("appTitle")}
               sx={{ width: 100, height: 100 }}
             />
           </Box>
           <Typography variant="h5" sx={{ fontWeight: 600 }} gutterBottom>
-            SSH Client
+            {t("appTitle")}
           </Typography>
         </Box>
 
         {/* ── Saved configs quick-select ─────────────── */}
-        <FormControl size="small" fullWidth sx={{ mb: 2 }}>
-          <InputLabel>Saved Configurations</InputLabel>
+        <FormControl size="small" fullWidth sx={{ mb: 1.5 }}>
+          <InputLabel>{t("savedConfigs")}</InputLabel>
           <Select
-            value={selectedConfigId}
-            label="Saved Configurations"
+            value={form.selectedConfigId}
+            label={t("savedConfigs")}
             onChange={(e) => {
               const id = e.target.value;
               if (id === "__new__") {
-                onSelectConfig("");
-                onLoadConfig(getDefaultConfig());
+                resetForm();
                 return;
               }
-              const cfg = savedConfigs.find((c) => c.id === id);
-              if (cfg) {
-                onSelectConfig(cfg.id);
-                onLoadConfig(cfg);
-              }
+              const cfg = form.savedConfigs.find((c) => c.id === id);
+              if (cfg) loadConfig(cfg);
             }}
           >
             <MenuItem value="__new__" dense>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "primary.main" }}>
-                + New config
+                {t("newConfig")}
               </Box>
             </MenuItem>
-            {savedConfigs.length === 0 ? (
+            {form.savedConfigs.length === 0 ? (
               <MenuItem disabled dense>
-                <em>No saved configs</em>
+                <em>{t("noSavedConfigs")}</em>
               </MenuItem>
             ) : (
-              savedConfigs.map((cfg) => (
+              form.savedConfigs.map((cfg) => (
                 <MenuItem key={cfg.id} value={cfg.id} dense>
                   {cfg.label || `${cfg.username}@${cfg.host}:${cfg.port}`}
                 </MenuItem>
@@ -208,32 +280,32 @@ export default function LoginForm({
           component="form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!connecting) onConnect();
+            if (!form.connecting) void connect();
           }}
           sx={{ display: "flex", flexDirection: "column", gap: 2 }}
         >
           {/* Config name */}
           <TextField
-            label="Config Name"
-            placeholder="my-server"
-            value={label}
+            label={t("configName")}
+            placeholder={t("configNamePlaceholder")}
+            value={form.label}
             onChange={(e) => handleFieldChange("label", e.target.value)}
           />
 
           {/* Host + Port */}
           <Box sx={{ display: "flex", gap: 1.5 }}>
             <TextField
-              label="Host"
-              placeholder="192.168.1.1"
-              value={host}
+              label={t("host")}
+              placeholder={t("hostPlaceholder")}
+              value={form.host}
               onChange={(e) => handleFieldChange("host", e.target.value)}
               required
               sx={{ flex: 2 }}
             />
             <TextField
-              label="Port"
+              label={t("port")}
               type="number"
-              value={port}
+              value={form.port}
               onChange={(e) => handleFieldChange("port", e.target.value)}
               slotProps={{ htmlInput: { min: 1, max: 65535 } }}
               sx={{ flex: 1 }}
@@ -242,41 +314,38 @@ export default function LoginForm({
 
           {/* Username */}
           <TextField
-            label="Username"
-            placeholder="root"
-            value={username}
+            label={t("username")}
+            placeholder={t("usernamePlaceholder")}
+            value={form.username}
             onChange={(e) => handleFieldChange("username", e.target.value)}
             required
           />
 
           {/* Auth method */}
           <FormControl>
-            <InputLabel>Authentication</InputLabel>
+            <InputLabel>{t("authentication")}</InputLabel>
             <Select
-              value={authMethod}
-              label="Authentication"
-              onChange={(e) => {
-                onSelectConfig("");
-                onAuthMethodChange(e.target.value as AuthMethod);
-              }}
+              value={form.authMethod}
+              label={t("authentication")}
+              onChange={(e) => setAuthMethod(e.target.value as AuthMethod)}
             >
               <MenuItem value="password">
                 <Password sx={{ mr: 1, fontSize: 18 }} />
-                Password
+                {t("authPassword")}
               </MenuItem>
               <MenuItem value="privateKey">
                 <Key sx={{ mr: 1, fontSize: 18 }} />
-                Private Key
+                {t("authPrivateKey")}
               </MenuItem>
             </Select>
           </FormControl>
 
           {/* Password / Private Key */}
-          {authMethod === "password" ? (
+          {form.authMethod === "password" ? (
             <TextField
-              label="Password"
+              label={t("passwordLabel")}
               type={showPassword ? "text" : "password"}
-              value={password}
+              value={form.password}
               onChange={(e) => handleFieldChange("password", e.target.value)}
               placeholder="••••••••"
               slotProps={{
@@ -288,6 +357,7 @@ export default function LoginForm({
                         onClick={() => setShowPassword((v) => !v)}
                         edge="end"
                         tabIndex={-1}
+                        aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                       >
                         {showPassword ? <VisibilityOff /> : <Visibility />}
                       </IconButton>
@@ -297,90 +367,128 @@ export default function LoginForm({
               }}
             />
           ) : (
-            <TextField
-              label="Private Key"
-              multiline
-              minRows={4}
-              maxRows={8}
-              value={privateKey}
-              onChange={(e) => handleFieldChange("privateKey", e.target.value)}
-              onBlur={handlePrivateKeyBlur}
-              placeholder="-----BEGIN OPENSSH PRIVATE KEY-----\n..."
-              slotProps={{
-                htmlInput: {
-                  sx: { fontFamily: "monospace", fontSize: 13 },
-                },
-              }}
-            />
+            <>
+              {form.identityFile && !form.privateKey && (
+                <FormHelperText sx={{ mx: 0, mt: -1 }}>
+                  {t("identityFileHint", { path: form.identityFile })}
+                </FormHelperText>
+              )}
+              <TextField
+                label={t("privateKeyLabel")}
+                multiline
+                minRows={4}
+                maxRows={8}
+                value={form.privateKey}
+                onChange={(e) => handleFieldChange("privateKey", e.target.value)}
+                onBlur={handlePrivateKeyBlur}
+                placeholder={t("privateKeyPlaceholder")}
+                slotProps={{
+                  htmlInput: {
+                    sx: { fontFamily: "monospace", fontSize: 13 },
+                  },
+                }}
+              />
+            </>
           )}
 
           {/* Remote command (-t flag) */}
           <TextField
-            label="Command"
-            value={command}
+            label={t("commandLabel")}
+            placeholder={t("commandPlaceholder")}
+            value={form.command}
             onChange={(e) => handleFieldChange("command", e.target.value)}
           />
 
           {/* Error */}
-          {error && (
+          {form.error && (
             <FormHelperText error sx={{ mx: 0, whiteSpace: "pre-line" }}>
-              {error}
+              {form.error}
+              {form.errorHint ? `\n\n${t(form.errorHint)}` : ""}
             </FormHelperText>
           )}
 
           {/* Action buttons */}
           <Box sx={{ display: "flex", gap: 1 }}>
-            {connecting ? (
+            {form.connecting ? (
               <Button
                 type="button"
                 variant="outlined"
                 color="error"
-                onClick={onCancel}
+                onClick={() => void cancelConnect()}
                 startIcon={<CircularProgress size={16} color="inherit" />}
                 sx={{ flex: 2 }}
               >
-                Cancel
+                {t("cancel")}
               </Button>
             ) : (
               <Button
                 type="submit"
                 variant="contained"
-                disabled={!host || !username}
+                disabled={!form.host || !form.username}
                 sx={{ flex: 2 }}
               >
-                Connect
+                {t("connect")}
               </Button>
             )}
-            <Button
-              variant="contained"
-              color="primary"
-              onClick={onSaveConfig}
-              disabled={!host || !username || connecting}
-              title="Save current config"
-              sx={{ minWidth: 40, px: 1 }}
-            >
-              <Save fontSize="small" />
-            </Button>
-            {selectedConfigId && (
-              <Button
-                variant="contained"
-                color="error"
-                onClick={() => {
-                  const id = selectedConfigId;
-                  onSelectConfig("");
-                  onDeleteConfig(id);
-                  onLoadConfig(getDefaultConfig());
-                }}
-                disabled={connecting}
-                title="Delete selected config"
-                sx={{ minWidth: 40, px: 1 }}
-              >
-                <Delete fontSize="small" />
-              </Button>
+
+            <Tooltip title={t("saveConfig")}>
+              <span>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  onClick={() => saveCurrentConfig()}
+                  disabled={!form.host || !form.username || form.connecting}
+                  aria-label={t("saveConfig")}
+                  sx={{ minWidth: 40, px: 1, height: "100%" }}
+                >
+                  <Save fontSize="small" />
+                </Button>
+              </span>
+            </Tooltip>
+
+            {form.selectedConfigId && (
+              <Tooltip title={confirmDelete ? t("confirmDeleteHint") : t("deleteConfig")}>
+                <Button
+                  variant="contained"
+                  color={confirmDelete ? "warning" : "error"}
+                  onClick={() => {
+                    if (!confirmDelete) {
+                      setConfirmDelete(true);
+                      return;
+                    }
+                    setConfirmDelete(false);
+                    removeConfig(form.selectedConfigId);
+                    resetForm();
+                  }}
+                  onBlur={() => setConfirmDelete(false)}
+                  disabled={form.connecting}
+                  aria-label={t("deleteConfig")}
+                  sx={{ minWidth: 40, px: 1, height: "100%" }}
+                >
+                  <Delete fontSize="small" />
+                </Button>
+              </Tooltip>
             )}
           </Box>
         </Box>
       </Paper>
+
+      {/* Paste feedback */}
+      <Snackbar
+        open={notice !== null}
+        autoHideDuration={2600}
+        onClose={() => setNotice(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert
+          severity={notice?.severity ?? "info"}
+          variant="filled"
+          onClose={() => setNotice(null)}
+          sx={{ width: "100%" }}
+        >
+          {notice?.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

@@ -12,7 +12,8 @@ export interface ConnectParams {
   port: number;
   username: string;
   password?: string;
-  private_key?: string;
+  /** Must stay camelCase: the Rust `ConnectParams` renames this field. */
+  privateKey?: string;
   /** Optional remote command to execute instead of the default shell (SSH -t flag). */
   command?: string;
   cols: number;
@@ -31,4 +32,6 @@ export interface SavedConfig {
   privateKey: string;
   /** Optional remote command (SSH -t flag equivalent). */
   command: string;
+  /** Identity file path detected from a pasted `ssh -i` command (informational). */
+  identityFile?: string;
 }

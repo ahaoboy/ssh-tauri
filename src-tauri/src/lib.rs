@@ -6,7 +6,8 @@ mod ssh;
 mod state;
 
 use commands::{
-    ssh_cancel_connect, ssh_connect, ssh_disconnect, ssh_is_connected, ssh_resize, ssh_write,
+    ssh_cancel_connect, ssh_connect, ssh_disconnect, ssh_is_connected, ssh_read_identity_file,
+    ssh_resize, ssh_write,
 };
 use state::{AppState, ConnectCancel};
 use std::sync::Mutex;
@@ -52,6 +53,7 @@ pub fn run() {
             ssh_resize,
             ssh_disconnect,
             ssh_is_connected,
+            ssh_read_identity_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

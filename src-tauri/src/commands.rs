@@ -140,3 +140,62 @@ pub(crate) async fn ssh_is_connected(
     let ssh = state.ssh.lock().map_err(|_| AppError::Lock)?;
     Ok(ssh.as_ref().map(|s| s.is_connected()).unwrap_or(false))
 }
+
+/// Largest identity file we are willing to read (OpenSSH keys are a few KiB).
+const MAX_IDENTITY_FILE_BYTES: u64 = 1024 * 1024;
+
+/// Expand a leading `~` to the current user's home directory.
+fn expand_home(path: &str) -> String {
+    let rest = if let Some(rest) = path
+        .strip_prefix("~/")
+        .or_else(|| path.strip_prefix("~\\"))
+    {
+        Some(rest)
+    } else if path == "~" {
+        Some("")
+    } else {
+        None
+    };
+
+    let Some(rest) = rest else {
+        return path.to_string();
+    };
+
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_default();
+    if home.is_empty() {
+        return path.to_string();
+    }
+    if rest.is_empty() {
+        return home;
+    }
+    std::path::Path::new(&home)
+        .join(rest)
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Read a private key file referenced by a pasted `ssh -i <path>` command.
+///
+/// This runs in Rust instead of the JS `fs` plugin so the user's `~/.ssh`
+/// directory is readable without expanding the webview's fs scope.
+#[tauri::command]
+pub(crate) fn ssh_read_identity_file(path: String) -> Result<String, String> {
+    let display = path.trim();
+    if display.is_empty() {
+        return Err("Empty identity file path".into());
+    }
+
+    let resolved = expand_home(display);
+    let metadata = std::fs::metadata(&resolved)
+        .map_err(|e| format!("Cannot access {display}: {e}"))?;
+    if !metadata.is_file() {
+        return Err(format!("{display} is not a file"));
+    }
+    if metadata.len() > MAX_IDENTITY_FILE_BYTES {
+        return Err(format!("{display} is too large to be a private key"));
+    }
+
+    std::fs::read_to_string(&resolved).map_err(|e| format!("Cannot read {display}: {e}"))
+}

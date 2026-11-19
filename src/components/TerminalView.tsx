@@ -1,6 +1,6 @@
 // ── Terminal view — orchestrator for the connected SSH session ──────────
 
-import { useRef, useEffect, useCallback, useState } from "react";
+import { useRef, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -10,31 +10,29 @@ import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { Box } from "@mui/material";
 import { isMobile } from "../utils/platform";
+import { readClipboardText } from "../utils/clipboard";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
+import { useTwoFingerScroll } from "../hooks/useTwoFingerScroll";
+import { useConnectionStore } from "../store/useConnectionStore";
+import { useTerminalStore } from "../store/useTerminalStore";
 import TerminalHeader from "./TerminalHeader";
 import KeyToolbar from "./KeyToolbar";
-import { useTwoFingerScroll } from "../hooks/useTwoFingerScroll";
-
-// ── Props ────────────────────────────────────────────────────────────────
-
-interface TerminalViewProps {
-  username: string;
-  host: string;
-  port: string;
-  onDisconnect: () => void;
-}
 
 // ── Component ────────────────────────────────────────────────────────────
 
-export default function TerminalView({ username, host, port, onDisconnect }: TerminalViewProps) {
-  const [forcedRotation, setForcedRotation] = useState(0);
-  /** Toolbar open state lives here so it survives orientation changes. */
-  const [toolbarOpen, setToolbarOpen] = useState(false);
+export default function TerminalView() {
+  const username = useConnectionStore((state) => state.username);
+  const host = useConnectionStore((state) => state.host);
+  const port = useConnectionStore((state) => state.port);
+  const disconnect = useConnectionStore((state) => state.disconnect);
+
+  const toolbarOpen = useTerminalStore((state) => state.toolbarOpen);
+  const toggleToolbar = useTerminalStore((state) => state.toggleToolbar);
+  const forcedRotation = useTerminalStore((state) => state.forcedRotation);
+  const toggleForcedRotation = useTerminalStore((state) => state.toggleForcedRotation);
 
   const terminalRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
-  const fitAddonRef = useRef<FitAddon | null>(null);
-  const eventUnlistenRef = useRef<(() => Promise<void>) | null>(null);
 
   // ── Mobile two-finger scroll hook ──────────────────────────────────
   const { gestureProps, touchAction, isMobile: isMobileDevice } = useTwoFingerScroll(terminalRef);
@@ -49,7 +47,6 @@ export default function TerminalView({ username, host, port, onDisconnect }: Ter
 
   // ── Orientation toggle ────────────────────────────────────────────
   const handleToggleOrientation = useCallback(async () => {
-    console.log("Toggling orientation", isMobile());
     if (!isMobile()) {
       // ── Desktop (Tauri): swap window width/height ──────────
       try {
@@ -67,19 +64,24 @@ export default function TerminalView({ username, host, port, onDisconnect }: Ter
 
     // ── Mobile / fallback: native orientation lock ───────────
     try {
-      const current = screen.orientation?.type ?? "";
+      const current = window.screen.orientation?.type ?? "";
       const target = current.startsWith("portrait") ? "landscape" : "portrait";
-      await (screen.orientation as any).lock?.(target);
+      await (
+        window.screen.orientation as ScreenOrientation & {
+          lock?: (orientation: string) => Promise<void>;
+        }
+      ).lock?.(target);
       return;
     } catch {
       console.warn("Orientation lock unavailable, using CSS fallback");
     }
-    setForcedRotation((prev) => (prev === 0 ? 90 : 0));
-  }, []);
+    toggleForcedRotation();
+  }, [toggleForcedRotation]);
 
-  // ── Initialize terminal instance (once) ──────────────────────────
-  const initTerminal = useCallback(() => {
-    if (termRef.current) return;
+  // ── Mount terminal and subscribe to backend events ───────────────
+  useEffect(() => {
+    const container = terminalRef.current;
+    if (!container || termRef.current) return;
 
     const term = new Terminal({
       cursorBlink: true,
@@ -91,9 +93,7 @@ export default function TerminalView({ username, host, port, onDisconnect }: Ter
 
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
-
     termRef.current = term;
-    fitAddonRef.current = fitAddon;
 
     term.onData((data) => {
       invoke("ssh_write", { data }).catch((e) => console.error("ssh_write error:", e));
@@ -103,72 +103,62 @@ export default function TerminalView({ username, host, port, onDisconnect }: Ter
     term.attachCustomKeyEventHandler((e) => {
       if (e.type === "keydown" && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
         e.preventDefault();
-        navigator.clipboard
-          .readText()
+        readClipboardText()
           .then((text) => {
-            if (text) invoke("ssh_write", { data: text });
+            if (text) {
+              invoke("ssh_write", { data: text }).catch((err) =>
+                console.error("ssh_write error:", err),
+              );
+            }
           })
-          .catch(() => { });
+          .catch(() => {});
         return false;
       }
       return true;
     });
-  }, [isMobile, xtermTheme]);
 
-  // ── Mount terminal and subscribe to events ──────────────────────
-  useEffect(() => {
-    initTerminal();
-
-    const term = termRef.current;
-    const fitAddon = fitAddonRef.current;
-    if (!term || !fitAddon || !terminalRef.current) return;
-    if (term.element?.parentElement) return;
-
-    term.open(terminalRef.current);
+    term.open(container);
     fitAddon.fit();
-    term.focus(); // Automatically focus the terminal when connection completes
+    term.focus();
 
-    // Block browser paste event from reaching xterm (keydown handler does the actual paste)
+    // Block the browser paste event from reaching xterm (keydown handler pastes).
     const onPaste = (e: ClipboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
     };
-    terminalRef.current.addEventListener("paste", onPaste, true);
+    container.addEventListener("paste", onPaste, true);
 
+    // Backend → terminal data
     const unlistenData = listen<string>("ssh-data", (event) => {
       term.write(event.payload);
     });
-    const unlistenClosed = listen<void>("ssh-closed", () => { });
 
-    eventUnlistenRef.current = async () => {
-      (await unlistenData)();
-      (await unlistenClosed)();
-    };
-
-    // Synchronize frontend terminal resizing with the backend remote PTY
-    const onResizeUnsubscribe = term.onResize(({ cols, rows }) => {
+    // Keep the backend PTY size in sync with the rendered terminal
+    const resizeSubscription = term.onResize(({ cols, rows }) => {
       invoke("ssh_resize", { cols, rows, widthPx: 0, heightPx: 0 }).catch((e) =>
         console.error("ssh_resize error:", e),
       );
     });
 
     const observer = new ResizeObserver(() => fitAddon.fit());
-    observer.observe(terminalRef.current);
+    observer.observe(container);
 
     return () => {
-      terminalRef.current?.removeEventListener("paste", onPaste, true);
+      container.removeEventListener("paste", onPaste, true);
       observer.disconnect();
-      onResizeUnsubscribe.dispose();
-      if (eventUnlistenRef.current) {
-        eventUnlistenRef.current();
-        eventUnlistenRef.current = null;
-      }
+      resizeSubscription.dispose();
+      unlistenData.then((unlisten) => unlisten()).catch(() => {});
       term.dispose();
       termRef.current = null;
-      fitAddonRef.current = null;
     };
+    // Terminal is created once per session; theme updates are applied below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ── Apply theme changes to the live terminal ───────────────────
+  useEffect(() => {
+    if (termRef.current) termRef.current.options.theme = xtermTheme;
+  }, [xtermTheme]);
 
   // ── Render ───────────────────────────────────────────────────────
   return (
@@ -178,20 +168,20 @@ export default function TerminalView({ username, host, port, onDisconnect }: Ter
         flexDirection: "column",
         height: "100dvh",
         bgcolor: pageBg,
-        pt: "var(--safe-area-top)",
-        pb: "var(--safe-area-bottom)",
+        pt: "var(--safe-area-top, 0px)",
+        pb: "var(--safe-area-bottom, 0px)",
         ...(forcedRotation
           ? {
-            transform: `rotate(${forcedRotation}deg)`,
-            transformOrigin: "center center",
-            width: "100dvh",
-            height: "100dvw",
-            position: "fixed",
-            top: "50%",
-            left: "50%",
-            ml: "-50dvh",
-            mt: "-50dvw",
-          }
+              transform: `rotate(${forcedRotation}deg)`,
+              transformOrigin: "center center",
+              width: "100dvh",
+              height: "100dvw",
+              position: "fixed",
+              top: "50%",
+              left: "50%",
+              ml: "-50dvh",
+              mt: "-50dvw",
+            }
           : {}),
       }}
     >
@@ -199,10 +189,10 @@ export default function TerminalView({ username, host, port, onDisconnect }: Ter
         username={username}
         host={host}
         port={port}
-        onDisconnect={onDisconnect}
+        onDisconnect={() => void disconnect()}
         onToggleOrientation={handleToggleOrientation}
         toolbarOpen={toolbarOpen}
-        onToggleToolbar={() => setToolbarOpen((v) => !v)}
+        onToggleToolbar={toggleToolbar}
       />
 
       <KeyToolbar onSendKey={sendKey} open={toolbarOpen} />
@@ -219,10 +209,8 @@ export default function TerminalView({ username, host, port, onDisconnect }: Ter
           cursor: "default",
           "& .xterm": { height: "100%" },
           "& .xterm-viewport": {
-            // Smooth scrolling on touch devices
             WebkitOverflowScrolling: "touch",
             overscrollBehavior: "none",
-            // Thin overlay scrollbar
             scrollbarWidth: "thin",
           },
           "& .xterm-viewport::-webkit-scrollbar": {

@@ -1,4 +1,4 @@
-// ── Configuration manager dialog ────────────────────────────────────────
+﻿// ── Configuration manager dialog ────────────────────────────────────────
 
 import { useState } from "react";
 import {
@@ -13,10 +13,12 @@ import {
   ListItemButton,
   ListItemText,
   ListItemIcon,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { Delete, Storage, Login } from "@mui/icons-material";
 import type { SavedConfig } from "../types";
+import { useTranslation } from "../i18n";
 
 // ── Props ────────────────────────────────────────────────────────────────
 
@@ -37,6 +39,7 @@ export default function ConfigDialog({
   onLoad,
   onDelete,
 }: ConfigDialogProps) {
+  const { t } = useTranslation();
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   /** Handle the delete flow with confirmation. */
@@ -50,18 +53,18 @@ export default function ConfigDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm">
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         <Storage fontSize="small" color="primary" />
-        Saved Configurations
+        {t("savedConfigs")}
       </DialogTitle>
 
       <DialogContent dividers>
         {configs.length === 0 ? (
           <Typography color="text.secondary" sx={{ py: 4, textAlign: "center" }}>
-            No saved configurations yet.
+            {t("configDialogEmpty")}
             <br />
-            Fill in the connection form and click <strong>Save</strong>.
+            {t("configDialogEmptyHint")}
           </Typography>
         ) : (
           <List disablePadding>
@@ -70,14 +73,19 @@ export default function ConfigDialog({
                 key={cfg.id}
                 disablePadding
                 secondaryAction={
-                  <IconButton
-                    edge="end"
-                    size="small"
-                    color={confirmDelete === cfg.id ? "error" : "default"}
-                    onClick={() => handleDelete(cfg.id)}
+                  <Tooltip
+                    title={confirmDelete === cfg.id ? t("confirmDeleteHint") : t("deleteConfig")}
                   >
-                    <Delete fontSize="small" />
-                  </IconButton>
+                    <IconButton
+                      edge="end"
+                      size="small"
+                      color={confirmDelete === cfg.id ? "error" : "default"}
+                      onClick={() => handleDelete(cfg.id)}
+                      aria-label={t("deleteConfig")}
+                    >
+                      <Delete fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
                 }
               >
                 <ListItemButton
@@ -91,7 +99,9 @@ export default function ConfigDialog({
                   </ListItemIcon>
                   <ListItemText
                     primary={cfg.label}
-                    secondary={`${cfg.username}@${cfg.host}:${cfg.port}  ·  ${cfg.authMethod === "password" ? "Password" : "Key"}`}
+                    secondary={`${cfg.username}@${cfg.host}:${cfg.port}  ·  ${
+                      cfg.authMethod === "password" ? t("authPassword") : t("authKeyShort")
+                    }`}
                     slotProps={{
                       primary: { variant: "body2", sx: { fontWeight: 500 } },
                       secondary: {
@@ -108,13 +118,13 @@ export default function ConfigDialog({
 
         {confirmDelete && (
           <Typography variant="caption" color="error" sx={{ mt: 1, display: "block" }}>
-            Click again to confirm deletion.
+            {t("confirmDeleteHint")}
           </Typography>
         )}
       </DialogContent>
 
       <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose}>{t("close")}</Button>
       </DialogActions>
     </Dialog>
   );

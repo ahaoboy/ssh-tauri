@@ -56,6 +56,9 @@
 - **Mobile support** — responsive layout, Android safe-area handling
 - **Cross-platform** — Windows, macOS, Linux, Android
 
+- **i18n** - English & Simplified Chinese, follows the system language by default
+- **Paste to fill** - paste an `ssh` command (e.g. `ssh root@1.2.3.4 -i ~/.ssh/id_rsa`) anywhere on the login page to auto-fill the form, including reading the referenced `-i` key file
+
 ## Tech Stack
 
 | Layer         | Technology                                       |
@@ -63,6 +66,7 @@
 | Desktop shell | [Tauri v2](https://tauri.app/)                   |
 | Frontend      | React 19 + TypeScript                            |
 | UI library    | [MUI](https://mui.com/) (Material UI)            |
+| State         | [Zustand](https://zustand.docs.pmnd.rs/)         |
 | Terminal      | [xterm.js](https://xtermjs.org/)                 |
 | SSH backend   | [russh](https://docs.rs/russh/) (async Rust SSH) |
 | Logging       | `tracing`                                        |

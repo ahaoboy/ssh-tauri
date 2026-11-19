@@ -1,6 +1,6 @@
 // ── Terminal header bar ─────────────────────────────────────────────────
 
-import { AppBar, IconButton, Toolbar, Typography } from "@mui/material";
+import { AppBar, IconButton, Toolbar, Tooltip, Typography } from "@mui/material";
 import { useState, useCallback } from "react";
 import {
   Terminal as TerminalIcon,
@@ -9,6 +9,8 @@ import {
   KeyboardDoubleArrowDown,
 } from "@mui/icons-material";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
+import { useTranslation } from "../i18n";
+import { writeClipboardText } from "../utils/clipboard";
 
 // ── Props ────────────────────────────────────────────────────────────────
 
@@ -35,12 +37,13 @@ export default function TerminalHeader({
 }: TerminalHeaderProps) {
   const [copied, setCopied] = useState(false);
   const { chrome } = useTerminalTheme();
+  const { t } = useTranslation();
 
   const connectionString = `${username}@${host}:${port}`;
 
   const handleCopy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(connectionString);
+      await writeClipboardText(connectionString);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch (e) {
@@ -67,7 +70,7 @@ export default function TerminalHeader({
           color="text.secondary"
           noWrap
           onClick={handleCopy}
-          title={`${connectionString} — click to copy`}
+          title={t("copyConnection", { connection: connectionString })}
           sx={{
             flex: 1,
             fontFamily: "monospace",
@@ -77,36 +80,32 @@ export default function TerminalHeader({
             "&:hover": { color: "text.primary" },
           }}
         >
-          {copied ? "Copied!" : connectionString}
+          {copied ? t("copied") : connectionString}
         </Typography>
 
-        <IconButton
-          size="small"
-          color="inherit"
-          onClick={onToggleToolbar}
-          title="Toggle keyboard toolbar"
-        >
-          <KeyboardDoubleArrowDown
-            sx={{
-              fontSize: 18,
-              transform: toolbarOpen ? "rotate(180deg)" : "none",
-              transition: "transform 0.2s",
-            }}
-          />
-        </IconButton>
+        <Tooltip title={t("toggleToolbar")}>
+          <IconButton size="small" color="inherit" onClick={onToggleToolbar}>
+            <KeyboardDoubleArrowDown
+              sx={{
+                fontSize: 18,
+                transform: toolbarOpen ? "rotate(180deg)" : "none",
+                transition: "transform 0.2s",
+              }}
+            />
+          </IconButton>
+        </Tooltip>
 
-        <IconButton
-          size="small"
-          color="inherit"
-          onClick={onToggleOrientation}
-          title="Toggle orientation"
-        >
-          <ScreenRotation sx={{ fontSize: 18 }} />
-        </IconButton>
+        <Tooltip title={t("toggleOrientation")}>
+          <IconButton size="small" color="inherit" onClick={onToggleOrientation}>
+            <ScreenRotation sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
 
-        <IconButton size="small" color="error" onClick={onDisconnect} title="Disconnect">
-          <Logout sx={{ fontSize: 18 }} />
-        </IconButton>
+        <Tooltip title={t("disconnect")}>
+          <IconButton size="small" color="error" onClick={onDisconnect}>
+            <Logout sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
       </Toolbar>
     </AppBar>
   );

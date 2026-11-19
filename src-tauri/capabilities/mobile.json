@@ -12,6 +12,7 @@
     "fs:write-all",
     "clipboard-manager:default",
     "clipboard-manager:allow-write-text",
+    "clipboard-manager:allow-read-text",
     "os:default",
     "os:allow-hostname",
     "core:window:allow-set-size",
