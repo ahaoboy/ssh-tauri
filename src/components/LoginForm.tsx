@@ -209,11 +209,19 @@ export default function LoginForm() {
       >
         <Box sx={{ textAlign: "center", mb: 3 }}>
           <Box
-            component="img"
-            src="/icon.png"
-            alt={t("appTitle")}
-            sx={{ width: 88, height: 88 }}
-          />
+            component="a"
+            href="https://github.com/ahaoboy/ssh-tauri"
+            target="_blank"
+            rel="noopener noreferrer"
+            sx={{ display: "inline-block", cursor: "pointer" }}
+          >
+            <Box
+              component="img"
+              src="/icon.png"
+              alt={t("appTitle")}
+              sx={{ width: 88, height: 88 }}
+            />
+          </Box>
           <Box
             component="h1"
             sx={{ m: 0, mt: 1, fontSize: "1.4rem", fontWeight: 600 }}
