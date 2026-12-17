@@ -9,7 +9,6 @@ import {
   FormControl,
   FormHelperText,
   IconButton,
-  InputAdornment,
   InputLabel,
   MenuItem,
   Paper,
@@ -58,7 +57,8 @@ type Notice = { severity: "success" | "error"; message: string } | null;
 
 export default function LoginForm() {
   const { t, language, toggleLanguage } = useTranslation();
-  const isNarrow = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const theme = useTheme();
+  const isNarrow = useMediaQuery(theme.breakpoints.down("sm"));
 
   const form = useConnectionStore(
     useShallow((state) => ({
@@ -92,7 +92,7 @@ export default function LoginForm() {
     hydrateIdentityFile,
   } = useConnectionStore.getState();
 
-  const [showPassword, setShowPassword] = useState(false);
+  const [showSecret, setShowSecret] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
@@ -296,50 +296,46 @@ export default function LoginForm() {
             required
           />
 
-          <FormControl fullWidth>
-            <InputLabel>{t("authentication")}</InputLabel>
-            <Select
-              value={form.authMethod}
-              label={t("authentication")}
-              onChange={(e) => setAuthMethod(e.target.value as AuthMethod)}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <FormControl fullWidth sx={{ flex: 1 }}>
+              <InputLabel>{t("authentication")}</InputLabel>
+              <Select
+                value={form.authMethod}
+                label={t("authentication")}
+                onChange={(e) => {
+                  setAuthMethod(e.target.value as AuthMethod);
+                  setShowSecret(false);
+                }}
+              >
+                <MenuItem value="password">
+                  <Password sx={{ mr: 1, fontSize: 18 }} />
+                  {t("authPassword")}
+                </MenuItem>
+                <MenuItem value="privateKey">
+                  <Key sx={{ mr: 1, fontSize: 18 }} />
+                  {t("authPrivateKey")}
+                </MenuItem>
+              </Select>
+            </FormControl>
+            <IconButton
+              size="small"
+              tabIndex={-1}
+              onClick={() => setShowSecret((v) => !v)}
+              aria-label={t(showSecret ? "hideSecret" : "showSecret")}
+              title={t(showSecret ? "hideSecret" : "showSecret")}
+              sx={{ flexShrink: 0 }}
             >
-              <MenuItem value="password">
-                <Password sx={{ mr: 1, fontSize: 18 }} />
-                {t("authPassword")}
-              </MenuItem>
-              <MenuItem value="privateKey">
-                <Key sx={{ mr: 1, fontSize: 18 }} />
-                {t("authPrivateKey")}
-              </MenuItem>
-            </Select>
-          </FormControl>
+              {showSecret ? <VisibilityOff /> : <Visibility />}
+            </IconButton>
+          </Box>
 
           {form.authMethod === "password" ? (
             <TextField
               label={t("passwordLabel")}
-              type={showPassword ? "text" : "password"}
+              type={showSecret ? "text" : "password"}
               value={form.password}
               onChange={set("password")}
               placeholder="••••••••"
-              slotProps={{
-                input: {
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        size="small"
-                        edge="end"
-                        tabIndex={-1}
-                        onClick={() => setShowPassword((v) => !v)}
-                        aria-label={t(
-                          showPassword ? "hidePassword" : "showPassword",
-                        )}
-                      >
-                        {showPassword ? <VisibilityOff /> : <Visibility />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                },
-              }}
             />
           ) : (
             <Stack spacing={0.5}>
@@ -357,7 +353,25 @@ export default function LoginForm() {
                     setField("privateKey", key);
                 }}
                 slotProps={{
-                  htmlInput: { sx: { fontFamily: "monospace", fontSize: 13 } },
+                  htmlInput: {
+                    sx: {
+                      fontFamily: "monospace",
+                      fontSize: 13,
+                      colorScheme: theme.palette.mode,
+                      WebkitTextSecurity: showSecret ? "none" : "disc",
+                      "&::-webkit-scrollbar": { width: 8 },
+                      "&::-webkit-scrollbar-track": {
+                        background: "transparent",
+                      },
+                      "&::-webkit-scrollbar-thumb": {
+                        backgroundColor:
+                          theme.palette.mode === "dark"
+                            ? "rgba(255, 255, 255, 0.3)"
+                            : "rgba(0, 0, 0, 0.3)",
+                        borderRadius: 4,
+                      },
+                    },
+                  },
                 }}
               />
               {form.identityFile && !form.privateKey && (
