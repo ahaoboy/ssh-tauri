@@ -1,7 +1,13 @@
 // ── Terminal header bar ─────────────────────────────────────────────────
 
 import { useCallback, useState } from "react";
-import { AppBar, IconButton, Toolbar, Tooltip, Typography } from "@mui/material";
+import {
+  AppBar,
+  IconButton,
+  Toolbar,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import {
   KeyboardDoubleArrowDown,
   Logout,
@@ -92,7 +98,11 @@ export default function TerminalHeader({
         </Tooltip>
 
         <Tooltip title={t("toggleOrientation")}>
-          <IconButton size="small" color="inherit" onClick={onToggleOrientation}>
+          <IconButton
+            size="small"
+            color="inherit"
+            onClick={onToggleOrientation}
+          >
             <ScreenRotation sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>

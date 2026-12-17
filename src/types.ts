@@ -4,7 +4,8 @@
 export type AuthMethod = "password" | "privateKey";
 
 /** Current state of the SSH connection. */
-export type ConnectionState = "disconnected" | "connecting" | "connected" | "error";
+export type ConnectionState =
+  "disconnected" | "connecting" | "connected" | "error";
 
 /** Parameters sent to the Rust backend to establish an SSH connection. */
 export interface ConnectParams {

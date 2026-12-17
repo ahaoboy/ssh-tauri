@@ -2,7 +2,12 @@
 
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
-import type { AuthMethod, ConnectionState, ConnectParams, SavedConfig } from "../types";
+import type {
+  AuthMethod,
+  ConnectionState,
+  ConnectParams,
+  SavedConfig,
+} from "../types";
 import type { ParsedSshInput } from "../utils/sshCommandParser";
 import type { TranslationKey } from "../i18n/translations";
 import { normalizePrivateKey } from "../utils/keyNormalizer";
@@ -57,7 +62,7 @@ interface ConnectionStore {
   initialized: boolean;
 
   // ── Actions ─────────────────────────────────────────────────
-  initialize: () => void;
+  initialize: () => Promise<void>;
   setField: (field: FormField, value: string) => void;
   setAuthMethod: (method: AuthMethod) => void;
   setSelectedConfigId: (id: string) => void;
@@ -66,8 +71,8 @@ interface ConnectionStore {
   applyParsedInput: (parsed: ParsedSshInput) => void;
   /** Best-effort: read the private key at `path` and fill the key field. */
   hydrateIdentityFile: (path: string) => Promise<boolean>;
-  saveCurrentConfig: () => void;
-  removeConfig: (id: string) => void;
+  saveCurrentConfig: () => Promise<void>;
+  removeConfig: (id: string) => Promise<void>;
   connect: () => Promise<void>;
   cancelConnect: () => Promise<void>;
   disconnect: () => Promise<void>;
@@ -112,14 +117,21 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
   initialized: false,
 
   /** Load persisted configs once and restore the last used one. */
-  initialize: () => {
+  initialize: async () => {
     if (get().initialized) return;
-    const configs = loadAllConfigs();
-    const lastId = getLastUsedConfigId();
-    const lastConfig = lastId ? configs.find((c) => c.id === lastId) : undefined;
+    try {
+      const configs = await loadAllConfigs();
+      const lastId = await getLastUsedConfigId();
+      const lastConfig = lastId
+        ? configs.find((c) => c.id === lastId)
+        : undefined;
 
-    set({ savedConfigs: configs, initialized: true });
-    if (lastConfig) set(configFrom(lastConfig));
+      set({ savedConfigs: configs, initialized: true });
+      if (lastConfig) set(configFrom(lastConfig));
+    } catch (e) {
+      console.warn("Failed to initialize saved configs:", e);
+      set({ initialized: true });
+    }
   },
 
   setField: (field, value) =>
@@ -189,7 +201,11 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
   /** Fill the form from parsed clipboard data (only fields we actually found). */
   applyParsedInput: (parsed) =>
     set((state) => {
-      const next: Partial<ConnectionStore> = { selectedConfigId: "", error: "", errorHint: "" };
+      const next: Partial<ConnectionStore> = {
+        selectedConfigId: "",
+        error: "",
+        errorHint: "",
+      };
 
       if (parsed.host) {
         next.host = parsed.host;
@@ -201,7 +217,8 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
       if (parsed.username) next.username = parsed.username;
 
       if (parsed.privateKey) {
-        next.privateKey = normalizePrivateKey(parsed.privateKey) || parsed.privateKey;
+        next.privateKey =
+          normalizePrivateKey(parsed.privateKey) || parsed.privateKey;
         next.authMethod = "privateKey";
         next.identityFile = "";
       } else if (parsed.identityFile) {
@@ -223,7 +240,9 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
     if (!raw) return false;
 
     try {
-      const contents = await invoke<string>("ssh_read_identity_file", { path: raw });
+      const contents = await invoke<string>("ssh_read_identity_file", {
+        path: raw,
+      });
       const key = normalizePrivateKey(contents);
       if (!key) return false;
       set({ privateKey: key, authMethod: "privateKey" });
@@ -236,7 +255,7 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
   },
 
   /** Create or update the config for the current form values. */
-  saveCurrentConfig: () => {
+  saveCurrentConfig: async () => {
     const state = get();
     if (!state.host || !state.username) return;
 
@@ -253,25 +272,32 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
       command: state.command,
       identityFile: state.identityFile,
     };
-    saveConfig(config);
+    await saveConfig(config);
     set({
-      savedConfigs: loadAllConfigs(),
+      savedConfigs: await loadAllConfigs(),
       selectedConfigId: id,
       labelEdited: true,
     });
   },
 
-  removeConfig: (id) => {
-    deleteConfig(id);
+  removeConfig: async (id) => {
+    await deleteConfig(id);
+    const savedConfigs = await loadAllConfigs();
     set((state) => ({
-      savedConfigs: loadAllConfigs(),
-      selectedConfigId: state.selectedConfigId === id ? "" : state.selectedConfigId,
+      savedConfigs,
+      selectedConfigId:
+        state.selectedConfigId === id ? "" : state.selectedConfigId,
     }));
   },
 
   connect: async () => {
     const state = get();
-    if (!state.host || !state.username || state.connectionState === "connecting") return;
+    if (
+      !state.host ||
+      !state.username ||
+      state.connectionState === "connecting"
+    )
+      return;
 
     // A new session must not inherit output buffered from a previous one.
     resetTerminalBuffer();
@@ -308,7 +334,10 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
         );
       const config: SavedConfig = {
         id: existing?.id ?? generateConfigId(),
-        label: current.label || existing?.label || `${current.username}@${current.host}`,
+        label:
+          current.label ||
+          existing?.label ||
+          `${current.username}@${current.host}`,
         host: current.host,
         port: current.port,
         username: current.username,
@@ -318,10 +347,10 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
         command: current.command,
         identityFile: current.identityFile,
       };
-      saveConfig(config);
-      setLastUsedConfigId(config.id);
+      await saveConfig(config);
+      await setLastUsedConfigId(config.id);
       set({
-        savedConfigs: loadAllConfigs(),
+        savedConfigs: await loadAllConfigs(),
         selectedConfigId: config.id,
         labelEdited: true,
       });
@@ -333,7 +362,8 @@ export const useConnectionStore = create<ConnectionStore>()((set, get) => ({
       }
       set({
         error: message,
-        errorHint: isMobile() && /timed out/i.test(message) ? "mobileTimeoutHint" : "",
+        errorHint:
+          isMobile() && /timed out/i.test(message) ? "mobileTimeoutHint" : "",
         connectionState: "error",
       });
     }

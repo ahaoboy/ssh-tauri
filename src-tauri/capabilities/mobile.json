@@ -15,6 +15,7 @@
     "clipboard-manager:allow-read-text",
     "os:default",
     "os:allow-hostname",
+    "store:default",
     "core:window:allow-set-size",
     "core:window:allow-outer-size",
     {

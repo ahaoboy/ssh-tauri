@@ -20,7 +20,8 @@ export const en = {
   passwordLabel: "Password",
   privateKeyLabel: "Private Key",
   privateKeyPlaceholder: "-----BEGIN OPENSSH PRIVATE KEY-----\n…",
-  identityFileHint: "Key file detected: {path}. Paste its contents below to use it.",
+  identityFileHint:
+    "Key file detected: {path}. Paste its contents below to use it.",
   commandLabel: "Command (optional)",
   commandPlaceholder: "e.g. htop",
   connect: "Connect",
@@ -87,7 +88,8 @@ export const zh: Record<TranslationKey, string> = {
   pasteNoMatch: "剪贴板中未找到 SSH 连接信息",
   pasteFailed: "无法读取剪贴板",
   confirmDeleteHint: "再次点击以确认删除",
-  mobileTimeoutHint: "Android 17+：请允许应用使用“附近设备”（本地网络）权限后重试。",
+  mobileTimeoutHint:
+    "Android 17+：请允许应用使用“附近设备”（本地网络）权限后重试。",
 
   copied: "已复制！",
   copyConnection: "{connection} — 点击复制",

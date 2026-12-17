@@ -16,7 +16,9 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
  */
 export function detectSystemLanguage(): Language {
   try {
-    const locales = [navigator.language, ...(navigator.languages ?? [])].filter(Boolean);
+    const locales = [navigator.language, ...(navigator.languages ?? [])].filter(
+      Boolean,
+    );
     for (const locale of locales) {
       const normalized = locale.toLowerCase();
       if (normalized.startsWith("zh")) return "zh";

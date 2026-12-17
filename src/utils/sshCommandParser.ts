@@ -120,7 +120,13 @@ function parseTarget(
 
   if (!isHostLike(host)) return null;
   // Reject loose text (e.g. a pasted sentence) unless it clearly looks like a host.
-  if (strict && !username && !host.includes(".") && !host.includes(":") && host !== "localhost") {
+  if (
+    strict &&
+    !username &&
+    !host.includes(".") &&
+    !host.includes(":") &&
+    host !== "localhost"
+  ) {
     return null;
   }
   return { host, username, port };

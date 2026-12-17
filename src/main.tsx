@@ -13,7 +13,10 @@ import App from "./App";
  */
 function Root() {
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
-  const theme = useMemo(() => createAppTheme(prefersDark ? "dark" : "light"), [prefersDark]);
+  const theme = useMemo(
+    () => createAppTheme(prefersDark ? "dark" : "light"),
+    [prefersDark],
+  );
 
   return (
     <ThemeProvider theme={theme}>

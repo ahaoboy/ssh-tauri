@@ -7,7 +7,12 @@ import type { Language } from "./languages";
 
 export type { TranslationKey } from "./translations";
 export type { Language } from "./languages";
-export { LANGUAGES, LANGUAGE_LABELS, detectSystemLanguage, toHtmlLang } from "./languages";
+export {
+  LANGUAGES,
+  LANGUAGE_LABELS,
+  detectSystemLanguage,
+  toHtmlLang,
+} from "./languages";
 
 export type TranslateParams = Record<string, string | number>;
 
@@ -34,7 +39,8 @@ export function useTranslation() {
   const toggleLanguage = useSettingsStore((state) => state.toggleLanguage);
 
   const t = useCallback(
-    (key: TranslationKey, params?: TranslateParams) => translate(language, key, params),
+    (key: TranslationKey, params?: TranslateParams) =>
+      translate(language, key, params),
     [language],
   );
 

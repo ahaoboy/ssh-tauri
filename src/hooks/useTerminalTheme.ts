@@ -2,7 +2,11 @@
 
 import { useMemo } from "react";
 import { useTheme } from "@mui/material/styles";
-import { TERMINAL_THEME_DARK, TERMINAL_THEME_LIGHT, CHROME_COLORS } from "../constants/terminal";
+import {
+  TERMINAL_THEME_DARK,
+  TERMINAL_THEME_LIGHT,
+  CHROME_COLORS,
+} from "../constants/terminal";
 
 /**
  * Terminal colours derived from the active MUI theme, so the terminal and the

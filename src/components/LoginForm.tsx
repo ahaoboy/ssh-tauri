@@ -37,7 +37,10 @@ import type { ParsedSshInput } from "../utils/sshCommandParser";
 import { parseSshInput } from "../utils/sshCommandParser";
 import { normalizePrivateKey } from "../utils/keyNormalizer";
 import { readClipboardText } from "../utils/clipboard";
-import { useConnectionStore, type FormField } from "../store/useConnectionStore";
+import {
+  useConnectionStore,
+  type FormField,
+} from "../store/useConnectionStore";
 import { useTranslation } from "../i18n";
 import {
   centeredScreen,
@@ -103,8 +106,13 @@ export default function LoginForm() {
   const applyParsed = useCallback(
     async (parsed: ParsedSshInput) => {
       applyParsedInput(parsed);
-      const loaded = parsed.identityFile ? await hydrateIdentityFile(parsed.identityFile) : false;
-      setNotice({ severity: "success", message: t(loaded ? "pasteKeyLoaded" : "pasteSuccess") });
+      const loaded = parsed.identityFile
+        ? await hydrateIdentityFile(parsed.identityFile)
+        : false;
+      setNotice({
+        severity: "success",
+        message: t(loaded ? "pasteKeyLoaded" : "pasteSuccess"),
+      });
     },
     [applyParsedInput, hydrateIdentityFile, t],
   );
@@ -125,8 +133,10 @@ export default function LoginForm() {
 
   // Paste an ssh command anywhere on the page to auto-fill the form.
   useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      const parsed = parseSshInput(event.clipboardData?.getData("text/plain") ?? "");
+    const onPaste = async (event: ClipboardEvent) => {
+      const parsed = parseSshInput(
+        event.clipboardData?.getData("text/plain") ?? "",
+      );
       if (!parsed) return;
 
       const editable = (event.target as HTMLElement | null)?.closest(
@@ -134,15 +144,24 @@ export default function LoginForm() {
       );
       // Let real fields handle their own content: keys go into the key field,
       // and only full ssh commands are hijacked from other inputs.
-      if (editable && (parsed.kind === "privateKey" || parsed.kind === "target")) return;
+      if (
+        editable &&
+        (parsed.kind === "privateKey" || parsed.kind === "target")
+      )
+        return;
 
       event.preventDefault();
-      void applyParsed(parsed);
+      try {
+        await applyParsed(parsed);
+      } catch (e) {
+        console.warn("Paste handling failed:", e);
+        setNotice({ severity: "error", message: t("pasteFailed") });
+      }
     };
 
     document.addEventListener("paste", onPaste, true);
     return () => document.removeEventListener("paste", onPaste, true);
-  }, [applyParsed]);
+  }, [applyParsed, t]);
 
   // A new selection always starts with a clean delete confirmation.
   useEffect(() => setConfirmDelete(false), [form.selectedConfigId]);
@@ -189,8 +208,16 @@ export default function LoginForm() {
         }}
       >
         <Box sx={{ textAlign: "center", mb: 3 }}>
-          <Box component="img" src="/icon.png" alt={t("appTitle")} sx={{ width: 88, height: 88 }} />
-          <Box component="h1" sx={{ m: 0, mt: 1, fontSize: "1.4rem", fontWeight: 600 }}>
+          <Box
+            component="img"
+            src="/icon.png"
+            alt={t("appTitle")}
+            sx={{ width: 88, height: 88 }}
+          />
+          <Box
+            component="h1"
+            sx={{ m: 0, mt: 1, fontSize: "1.4rem", fontWeight: 600 }}
+          >
             {t("appTitle")}
           </Box>
         </Box>
@@ -227,7 +254,8 @@ export default function LoginForm() {
               ) : (
                 form.savedConfigs.map((config) => (
                   <MenuItem key={config.id} value={config.id}>
-                    {config.label || `${config.username}@${config.host}:${config.port}`}
+                    {config.label ||
+                      `${config.username}@${config.host}:${config.port}`}
                   </MenuItem>
                 ))
               )}
@@ -302,7 +330,9 @@ export default function LoginForm() {
                         edge="end"
                         tabIndex={-1}
                         onClick={() => setShowPassword((v) => !v)}
-                        aria-label={t(showPassword ? "hidePassword" : "showPassword")}
+                        aria-label={t(
+                          showPassword ? "hidePassword" : "showPassword",
+                        )}
                       >
                         {showPassword ? <VisibilityOff /> : <Visibility />}
                       </IconButton>
@@ -323,9 +353,12 @@ export default function LoginForm() {
                 placeholder={t("privateKeyPlaceholder")}
                 onBlur={() => {
                   const key = normalizePrivateKey(form.privateKey);
-                  if (key && key !== form.privateKey) setField("privateKey", key);
+                  if (key && key !== form.privateKey)
+                    setField("privateKey", key);
                 }}
-                slotProps={{ htmlInput: { sx: { fontFamily: "monospace", fontSize: 13 } } }}
+                slotProps={{
+                  htmlInput: { sx: { fontFamily: "monospace", fontSize: 13 } },
+                }}
               />
               {form.identityFile && !form.privateKey && (
                 <FormHelperText>
@@ -386,15 +419,17 @@ export default function LoginForm() {
             </Tooltip>
 
             {form.selectedConfigId && (
-              <Tooltip title={t(confirmDelete ? "confirmDeleteHint" : "deleteConfig")}>
+              <Tooltip
+                title={t(confirmDelete ? "confirmDeleteHint" : "deleteConfig")}
+              >
                 <Button
                   variant="contained"
                   color={confirmDelete ? "warning" : "error"}
                   disabled={form.connecting}
                   aria-label={t("deleteConfig")}
-                  onClick={() => {
+                  onClick={async () => {
                     if (!confirmDelete) return setConfirmDelete(true);
-                    removeConfig(form.selectedConfigId);
+                    await removeConfig(form.selectedConfigId);
                     resetForm();
                   }}
                   sx={iconActionButton}
@@ -413,7 +448,11 @@ export default function LoginForm() {
         onClose={() => setNotice(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       >
-        <Alert severity={notice?.severity} variant="filled" onClose={() => setNotice(null)}>
+        <Alert
+          severity={notice?.severity}
+          variant="filled"
+          onClose={() => setNotice(null)}
+        >
           {notice?.message}
         </Alert>
       </Snackbar>

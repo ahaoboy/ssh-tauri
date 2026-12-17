@@ -23,7 +23,9 @@ import KeyToolbar from "./KeyToolbar";
 
 /** Write raw terminal input to the SSH session. */
 function writeToSession(data: string): void {
-  invoke("ssh_write", { data }).catch((e) => console.error("ssh_write error:", e));
+  invoke("ssh_write", { data }).catch((e) =>
+    console.error("ssh_write error:", e),
+  );
 }
 
 interface TerminalViewProps {
@@ -36,26 +38,32 @@ export default function TerminalView({ connecting }: TerminalViewProps) {
   const terminalRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
 
-  const { username, host, port, disconnect, cancelConnect } = useConnectionStore(
-    useShallow((state) => ({
-      username: state.username,
-      host: state.host,
-      port: state.port,
-      disconnect: state.disconnect,
-      cancelConnect: state.cancelConnect,
-    })),
-  );
+  const { username, host, port, disconnect, cancelConnect } =
+    useConnectionStore(
+      useShallow((state) => ({
+        username: state.username,
+        host: state.host,
+        port: state.port,
+        disconnect: state.disconnect,
+        cancelConnect: state.cancelConnect,
+      })),
+    );
 
-  const { toolbarOpen, toggleToolbar, forcedRotation, toggleForcedRotation } = useTerminalStore(
-    useShallow((state) => ({
-      toolbarOpen: state.toolbarOpen,
-      toggleToolbar: state.toggleToolbar,
-      forcedRotation: state.forcedRotation,
-      toggleForcedRotation: state.toggleForcedRotation,
-    })),
-  );
+  const { toolbarOpen, toggleToolbar, forcedRotation, toggleForcedRotation } =
+    useTerminalStore(
+      useShallow((state) => ({
+        toolbarOpen: state.toolbarOpen,
+        toggleToolbar: state.toggleToolbar,
+        forcedRotation: state.forcedRotation,
+        toggleForcedRotation: state.toggleForcedRotation,
+      })),
+    );
 
-  const { gestureProps, touchAction, isMobile: isMobileDevice } = useTwoFingerScroll(terminalRef);
+  const {
+    gestureProps,
+    touchAction,
+    isMobile: isMobileDevice,
+  } = useTwoFingerScroll(terminalRef);
   const { xterm: xtermTheme, chrome, pageBg } = useTerminalTheme();
 
   // ── Rotate: desktop resizes the window, mobile locks the orientation ──
@@ -77,7 +85,9 @@ export default function TerminalView({ connecting }: TerminalViewProps) {
       const orientation = window.screen.orientation as ScreenOrientation & {
         lock?: (value: string) => Promise<void>;
       };
-      const target = orientation?.type?.startsWith("portrait") ? "landscape" : "portrait";
+      const target = orientation?.type?.startsWith("portrait")
+        ? "landscape"
+        : "portrait";
       await orientation?.lock?.(target);
       return;
     } catch {
@@ -106,7 +116,8 @@ export default function TerminalView({ connecting }: TerminalViewProps) {
 
     // Ctrl/Cmd+V: read the clipboard ourselves (reliable inside the webview).
     term.attachCustomKeyEventHandler((event) => {
-      if (event.type !== "keydown" || !(event.ctrlKey || event.metaKey)) return true;
+      if (event.type !== "keydown" || !(event.ctrlKey || event.metaKey))
+        return true;
       if (event.key.toLowerCase() !== "v") return true;
       event.preventDefault();
       readClipboardText()
@@ -121,7 +132,9 @@ export default function TerminalView({ connecting }: TerminalViewProps) {
 
     // Replay buffered output; unparsed chunks are re-queued if this terminal
     // is torn down before finishing (React StrictMode) so no reply is lost.
-    const detachWriter = attachTerminalWriter((data, onParsed) => term.write(data, onParsed));
+    const detachWriter = attachTerminalWriter((data, onParsed) =>
+      term.write(data, onParsed),
+    );
 
     const resizeSubscription = term.onResize(({ cols, rows }) => {
       invoke("ssh_resize", { cols, rows, widthPx: 0, heightPx: 0 }).catch((e) =>
@@ -185,7 +198,9 @@ export default function TerminalView({ connecting }: TerminalViewProps) {
               overscrollBehavior: "none",
               scrollbarWidth: "thin",
             },
-            "& .xterm-viewport::-webkit-scrollbar": { width: isMobileDevice ? 8 : 6 },
+            "& .xterm-viewport::-webkit-scrollbar": {
+              width: isMobileDevice ? 8 : 6,
+            },
             "& .xterm-viewport::-webkit-scrollbar-thumb": {
               background: chrome.scrollbar,
               borderRadius: 4,
